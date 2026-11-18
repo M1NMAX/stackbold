@@ -88,8 +88,7 @@ export const DEFAULT_PRESIGNED_URL_DOWNLOAD_DURATION = 5 * 60;
 export const DATABASE_DEGRADED_MS = 200;
 export const STORAGE_DEGRADED_MS = 500;
 
-export const THIRTY_DAY_AGO = 30 * 24 * 60 * 60 * 1000;
-export const SIXTY_DAY_AGO = 30 * 24 * 60 * 60 * 1000;
+export const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 export const LOCALE = 'en-US';
 export const WEEK_DAYS: { [key: number]: string } = {

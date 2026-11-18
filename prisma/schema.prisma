@@ -246,6 +246,7 @@ model Item {
   isDone       Boolean       @default(false)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
   collection   Collection    @relation(fields: [collectionId], references: [id], onDelete: Cascade)
   collectionId String        @db.ObjectId
   properties   PropertyRef[]

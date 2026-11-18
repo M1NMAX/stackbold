@@ -43,7 +43,7 @@
 		});
 	}
 
-	async function toggleMode() {
+	async function toggleItemsOnlyMode() {
 		wrapper.close();
 		await collectionState.updCollection({
 			id: collection.id,
@@ -79,9 +79,19 @@
 		<Ellipsis />
 	{/snippet}
 
+	<Label for={`collection-item-only-mode-${collection.id}`} compact hoverEffect>
+		<Layers />
+		<span class="grow"> Group items by views </span>
+		<Switch
+			id={`collection-item-only-mode-${collection.id}`}
+			checked={collection.itemsOnly}
+			onchange={() => toggleItemsOnlyMode()}
+		/>
+	</Label>
+
 	<Label for={`collection-task-mode-${collection.id}`} compact hoverEffect>
 		<SquareCheckBig />
-		<span class="grow"> Show item as task </span>
+		<span class="grow"> Show items as task </span>
 		<Switch
 			id={`collection-task-mode-${collection.id}`}
 			checked={collection.isTaskModeEnabled}
@@ -98,16 +108,6 @@
 		{:else}
 			<Star />
 			<span> Add to favorites </span>
-		{/if}
-	</Button>
-
-	<Button theme="ghost" variant="menu" onclick={() => toggleMode()}>
-		{#if collection.itemsOnly}
-			<Scroll />
-			<span> Switch to document view </span>
-		{:else}
-			<Layers />
-			<span> Switch to items view </span>
 		{/if}
 	</Button>
 

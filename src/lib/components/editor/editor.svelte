@@ -21,8 +21,11 @@
 		type CommandItem,
 		type CommandRenderFactory,
 		createCommandList,
-		type UploadResult
+		type UploadResult,
+		ITEM_NODE_NAME,
+		buildPruneTr
 	} from './extensions/index.js';
+	import { getItemState } from '$lib/components/item/index.js';
 
 	type CommandMenuProps = {
 		items: CommandItem[];
@@ -63,6 +66,7 @@
 	}: Props = $props();
 
 	const context = getAllContexts();
+	const itemState = getItemState();
 
 	const PLACEHOLDER = "Write, type '/' for commands…";
 	const COMMANDS = createCommandList((() => onUploadFile)(), (() => createItem)());
@@ -71,6 +75,7 @@
 	let version = $state(0);
 	let editor = $state<Editor | null>(null);
 	let editorEl: HTMLDivElement;
+	let placedIds = $state(new Set<string>());
 
 	let toolbarFloatEl = $state<HTMLDivElement | null>(null);
 	let toolbarTippy: TippyInstance | null = null;
@@ -95,7 +100,7 @@
 		function destroy() {
 			if (tippyInstance) {
 				const t = tippyInstance;
-				tippyInstance = null; // prevent re-entrant destroy from onHidden
+				tippyInstance = null;
 				t.destroy();
 			}
 			if (instance) {
@@ -347,6 +352,15 @@
 		toolbarTippy?.hide();
 	}
 
+	function collectIds(root: ProseMirrorNode) {
+		const ids = new Set<string>();
+		root.descendants((n) => {
+			if (n.type.name === ITEM_NODE_NAME) ids.add(n.attrs.id);
+		});
+
+		return ids;
+	}
+
 	onMount(() => {
 		slashMenu = createMenuController();
 		blockMenu = createMenuController();
@@ -408,14 +422,17 @@
 				})
 			],
 			content,
-			onTransaction: () => {
+			onTransaction: ({ editor, transaction }) => {
 				version++;
 				updateToolbar();
+				if (transaction.docChanged) placedIds = collectIds(editor.state.doc);
 			},
 			onUpdate: ({ editor }) => {
 				onUpdate?.(editor.getJSON());
 			}
 		});
+
+		placedIds = collectIds(editor.state.doc);
 
 		if (toolbarFloatEl) {
 			toolbarTippy = tippy(document.body, {
@@ -446,6 +463,22 @@
 		slashMenu?.destroy();
 		blockMenu?.destroy();
 		toolbarTippy?.destroy();
+	});
+
+	$effect(() => {
+		for (const id of placedIds) itemState.requestItem(id);
+	});
+
+	$effect(() => {
+		if (!editor || itemState.missing.size === 0) return;
+		const tr = buildPruneTr(editor.state, new Set(itemState.missing));
+		if (tr) editor.view.dispatch(tr);
+	});
+
+	$effect(() => {
+		const onFocus = () => itemState.revalidateTrashed(placedIds);
+		window.addEventListener('focus', onFocus);
+		return () => window.removeEventListener('focus', onFocus);
 	});
 </script>
 

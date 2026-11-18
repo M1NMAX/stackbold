@@ -3,6 +3,8 @@ import { ItemEmbed } from '../index.js';
 import { Editor, Node } from '@tiptap/core';
 import { noop } from '$lib/utils/index.js';
 import { NodeSelection, Selection } from '@tiptap/pm/state';
+import { itemStateFromContext } from '$lib/components/item/index.js';
+import { createPrunePlugin } from './prune.js';
 
 export interface ItemOptions {
 	HTMLAttributes: Record<string, any>;
@@ -10,6 +12,8 @@ export interface ItemOptions {
 	onClickItem: (id: string) => void;
 	createItem: () => Promise<string | null>;
 }
+
+export const ITEM_NODE_NAME = 'itemEmbed';
 
 declare module '@tiptap/core' {
 	interface Commands<ReturnType> {
@@ -20,7 +24,7 @@ declare module '@tiptap/core' {
 }
 
 export const ItemEmbedNode = Node.create<ItemOptions>({
-	name: 'itemEmbed',
+	name: ITEM_NODE_NAME,
 	group: 'block',
 	atom: true,
 	selectable: true,
@@ -47,6 +51,11 @@ export const ItemEmbedNode = Node.create<ItemOptions>({
 	},
 	renderHTML({ node }) {
 		return ['div', { 'data-item-embed': '', 'data-item-id': node.attrs.id }];
+	},
+
+	addProseMirrorPlugins() {
+		const itemState = itemStateFromContext(this.options.context);
+		return [createPrunePlugin(() => new Set(itemState.missing))];
 	},
 
 	addKeyboardShortcuts() {

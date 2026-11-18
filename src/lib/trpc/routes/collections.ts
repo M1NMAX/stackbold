@@ -6,13 +6,15 @@ import {
 	BASE_FIELDS,
 	DEFAULT_COLLECTION_ICON,
 	DEFAULT_EDITOR_CONTENT,
-	NAME_FIELD
+	NAME_FIELD,
+	ONE_DAY_MS
 } from '$lib/constant/index.js';
 import { ViewType } from '@prisma/client';
 import {
 	capitalizeFirstLetter,
 	escapeRegex,
 	extractFilenameFromUrl,
+	getCutOffDate,
 	omit
 } from '$lib/utils/index.js';
 import {
@@ -450,11 +452,8 @@ async function canAccessCollection(collectionId: string, userId: string) {
 }
 
 export async function cleanupOrphanedAttachments() {
-	const GRACE_PERIOD_MS = 24 * 60 * 60 * 1000;
-	const cutoff = new Date(Date.now() - GRACE_PERIOD_MS);
-
 	const orphans = await prisma.collectionAttachment.findMany({
-		where: { orphanedAt: { lte: cutoff } }
+		where: { orphanedAt: { lte: getCutOffDate(ONE_DAY_MS) } }
 	});
 
 	for (const orphan of orphans) {

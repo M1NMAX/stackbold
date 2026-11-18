@@ -38,6 +38,7 @@
 	import { ViewSettingsMenu, getViewState } from '$lib/components/view/index.js';
 	import { Editor } from '$lib/components/editor';
 	import type { JSONContent } from '@tiptap/core';
+	import { ITEM_NODE_NAME } from '$lib/components/editor/extensions';
 
 	let { data } = $props();
 
@@ -103,6 +104,15 @@
 	}
 
 	const saveContentDebounced = debounce(saveContent, DEBOUNCE_INTERVAL);
+
+	function appendItemToContent(id: string) {
+		const base = toEditorContent(collection.content) ?? DEFAULT_EDITOR_CONTENT;
+		const content = base.content ?? [];
+
+		//check if doc include item
+		// const already = JSON.stringify(content).includes(`"itemId":"${id}"`);
+		return { ...base, content: [...content, { type: ITEM_NODE_NAME, attrs: { id } }] };
+	}
 
 	async function handleUploadAttachment(file: File) {
 		const uploadUrl = await collectionState.getAttachmentUploadUrl({
@@ -222,6 +232,8 @@
 	// View
 	const VIEW_STORAGE_KEY = $derived(`collection-${collection.id}-view`);
 	async function onViewChange(value: string) {
+		const viewShortId = +value;
+
 		if (panelState.isOpen) {
 			await new Promise<void>((resolve) => {
 				const handleNavigation = () => {
@@ -234,12 +246,15 @@
 			});
 		}
 
-		localStorage.setItem(VIEW_STORAGE_KEY, JSON.stringify(+value));
-		page.url.searchParams.set('view', value);
-		await goto(`?${page.url.searchParams.toString()}`);
-		await itemState.refresh(+value);
-		viewState.viewShortId = +value;
-		itemState.viewShortId = +value;
+		localStorage.setItem(VIEW_STORAGE_KEY, JSON.stringify(viewShortId));
+
+		const url = new URL(page.url);
+		url.searchParams.set('view', value);
+		await goto(url, { noScroll: true, keepFocus: true });
+
+		await itemState.refresh(viewShortId);
+		viewState.viewShortId = viewShortId;
+		itemState.viewShortId = viewShortId;
 	}
 
 	function isCollectionEmpty() {

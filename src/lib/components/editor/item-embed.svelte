@@ -46,6 +46,7 @@
 	const collectionState = getCollectionState();
 	const propertyState = getPropertyState();
 	const itemState = getItemState();
+	const status = $derived(itemState.statusOf(id));
 	const item = $derived(itemState.getItem(id));
 	const isTaskModeEnabled = $derived(getIsTaskModeEnabled());
 
@@ -141,10 +142,6 @@
 	}
 
 	$effect(() => {
-		itemState.requestItem(id);
-	});
-
-	$effect(() => {
 		if (autoFocus && inputEl && !hasAutoFocused) {
 			hasAutoFocused = true;
 			tick().then(() => inputEl?.focus());
@@ -152,7 +149,9 @@
 	});
 </script>
 
-{#if item}
+{#if status === 'loading'}
+	<div class="skeleton">loading...</div>
+{:else if status === 'active' && item}
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
@@ -193,6 +192,4 @@
 			</div>
 		</div>
 	</div>
-{:else}
-	<div class="skeleton">loading...</div>
 {/if}

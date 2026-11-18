@@ -18,19 +18,15 @@
 	const panelState = setContext(COLLECTION_PAGE_PANEL_CTX_KEY, new ModalState());
 
 	$effect(() => {
-		data.cid;
+		const cid = data.cid;
 
 		untrack(() => {
 			viewState.views = data.views;
-			viewState.collectionId = data.cid;
+			viewState.collectionId = cid;
 			viewState.viewShortId = data.viewShortId;
 			propertyState.properties = data.properties;
-			propertyState.collectionId = data.cid;
-			itemState.items = [...data.items];
-			itemState.collectionId = data.cid;
-			itemState.viewShortId = data.viewShortId;
-			itemState.active = null;
-
+			propertyState.collectionId = cid;
+			itemState.reset(cid, data.viewShortId, data.items);
 			panelState.close();
 		});
 	});
