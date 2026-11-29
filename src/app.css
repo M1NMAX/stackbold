@@ -201,101 +201,172 @@ input[type='number'] {
 	@apply py-0.5 px-1;
 }
 
-/* ─── ProseMirror content area ────────────────────────────────────────── */
+/* ------------------- Editor---------------------------------------------*/
+
 .editor-content {
-	@apply outline-none caret-primary;
+	@apply max-w-3xl mx-auto outline-none caret-primary;
+
+	.ProseMirror {
+		@apply relative w-full pl-16 text-secondary-foreground text-base outline-none;
+
+		.is-empty::before {
+			content: attr(data-placeholder);
+			color: var(--editor-muted, var(--color-gray-400));
+			@apply float-left h-0 pointer-events-none;
+		}
+
+		> hr {
+			@apply h-6 py-[11px] my-0 border-0 bg-secondary bg-clip-content;
+		}
+
+		p {
+			@apply ml-1;
+		}
+
+		h1 {
+			@apply text-3xl font-bold mt-4 mb-0 mx-1;
+		}
+
+		h2 {
+			@apply text-2xl font-semibold mt-3 mb-0 mx-1;
+		}
+
+		h3 {
+			@apply text-xl font-semibold mt-2 mb-0 mx-1;
+		}
+
+		h1,
+		h2,
+		h3 {
+			&:first-child {
+				@apply mt-0;
+			}
+		}
+
+		ul,
+		ol {
+			@apply pl-5 my-1 mx-0;
+		}
+
+		ul {
+			@apply list-disc;
+		}
+
+		ol {
+			@apply list-decimal;
+		}
+
+		li {
+			@apply my-0.5 mx-0;
+		}
+
+		blockquote {
+			@apply pt-1 pr-0 pb-1 pl-4 my-2 mx-0 border-l-4 border-muted-foreground italic text-muted-foreground;
+		}
+
+		code {
+			@apply py-1 px-2 bg-secondary rounded-md font-mono text-base;
+		}
+
+		pre {
+			@apply py-1.5 px-2.5 my-3 mx-0 bg-secondary rounded-md font-mono text-base overflow-x-auto;
+
+			code {
+				@apply bg-none p-0 text-inherit;
+			}
+		}
+
+		.img-wrapper,
+		.attachment {
+			@apply w-full my-2 rounded-lg;
+
+			&:hover {
+				> .actions {
+					@apply visible;
+				}
+			}
+
+			> .actions {
+				@apply z-50 invisible flex gap-x-1 lg:gap-x-1.5 p-1 rounded-md bg-popover text-popover-foreground shadow-lg;
+
+				> .btn {
+					@apply size-9 lg:size-7 flex items-center justify-center rounded-sm hover:bg-secondary hover:text-secondary-foreground;
+
+					> svg {
+						@apply size-5 lg:size-4 shrink-0;
+					}
+
+					&.danger {
+						@apply text-red-500;
+					}
+				}
+			}
+		}
+
+		.img-wrapper {
+			@apply relative inline-block;
+
+			&.ProseMirror-selectednode::after {
+				content: '';
+				@apply absolute inset-0 rounded-lg bg-primary/20 pointer-events-none;
+			}
+			> img {
+				@apply w-full h-full rounded-lg;
+			}
+
+			> .actions {
+				@apply absolute top-1 right-1;
+			}
+		}
+
+		.attachment {
+			@apply flex items-center gap-x-1 lg:gap-x-1.5 py-1.5 px-2 bg-secondary/70;
+
+			&.ProseMirror-selectednode {
+				@apply bg-primary/20;
+			}
+			> .infos {
+				@apply grow flex gap-2 items-center;
+
+				> .name {
+					@apply font-semibold;
+				}
+
+				> .meta {
+					@apply text-muted-foreground text-xs;
+				}
+			}
+		}
+	}
 }
 
-.editor-content .ProseMirror {
-	@apply relative w-full text-secondary-foreground text-base outline-none;
+.drag-handle {
+	@apply pointer-events-none z-20 flex items-center gap-0.5 opacity-0 transition-opacity duration-100;
+
+	&[data-active='true'] {
+		@apply pointer-events-auto opacity-100;
+	}
+
+	> .drag-handle-btn {
+		@apply grid size-6 cursor-grab place-items-center rounded-md border-0 bg-transparent p-0 text-muted-foreground transition-colors duration-100;
+
+		&:hover {
+			@apply bg-accent text-foreground;
+		}
+
+		&:active {
+			@apply cursor-grabbing bg-foreground/15;
+		}
+
+		&:focus-visible {
+			@apply outline-none ring-2 ring-ring;
+		}
+	}
 }
 
-/* ─── Typography ──────────────────────────────────────────────────────── */
-.editor-content .ProseMirror p {
-	@apply ml-1;
-}
-
-.editor-content .ProseMirror h1 {
-	@apply text-3xl font-bold mt-4 mb-0 mx-1;
-}
-
-.editor-content .ProseMirror h2 {
-	@apply text-2xl font-semibold mt-3 mb-0 mx-1;
-}
-
-.editor-content .ProseMirror h3 {
-	@apply text-xl font-semibold mt-2 mb-0 mx-1;
-}
-
-.editor-content .ProseMirror h1:first-child,
-.editor-content .ProseMirror h2:first-child,
-.editor-content .ProseMirror h3:first-child {
-	@apply mt-0;
-}
-
-/* ─── Lists ───────────────────────────────────────────────────────────── */
-
-.editor-content .ProseMirror ul {
-	@apply list-disc;
-}
-
-.editor-content .ProseMirror ol {
-	@apply list-decimal;
-}
-
-.editor-content .ProseMirror ul,
-.editor-content .ProseMirror ol {
-	@apply pl-5 my-1 mx-0;
-}
-
-.editor-content .ProseMirror li {
-	@apply my-0.5 mx-0;
-}
-
-/* Task list */
-.editor-content .ProseMirror ul[data-type='taskList'] {
-	@apply list-none items-start pl-1;
-}
-
-.editor-content .ProseMirror ul[data-type='taskList'] li {
-	@apply flex items-center gap-2;
-}
-
-.editor-content .ProseMirror ul[data-type='taskList'] li > label {
-	@apply flex-shrink-0 my-1;
-}
-
-.editor-content .ProseMirror ul[data-type='taskList'] li > label input[type='checkbox'] {
-	@apply size-4 accent-primary cursor-pointer;
-}
-
-.editor-content .ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div {
-	@apply line-through decoration-primary decoration-2 opacity-55;
-}
-
-/* ─── Blockquote ──────────────────────────────────────────────────────── */
-.editor-content .ProseMirror blockquote {
-	@apply pt-1 pr-0 pb-1 pl-4 my-2 mx-0 border-l-4 border-muted-foreground italic text-muted-foreground;
-}
-
-/* ─── Inline code ─────────────────────────────────────────────────────── */
-.editor-content .ProseMirror code {
-	@apply py-1 px-2 bg-secondary rounded-md font-mono text-base;
-}
-
-/* ─── Code block ──────────────────────────────────────────────────────── */
-.editor-content .ProseMirror pre {
-	@apply py-1.5 px-2.5 my-3 mx-0 bg-secondary rounded-md font-mono text-base overflow-x-auto;
-}
-
-.editor-content .ProseMirror pre code {
-	@apply bg-none  p-0 text-inherit;
-}
-
-/* Code styling */
 .hljs-comment,
 .hljs-quote {
-	color: #616161;
+	@apply text-neutral-500 dark:text-neutral-600;
 }
 
 .hljs-variable,
@@ -307,7 +378,7 @@ input[type='number'] {
 .hljs-name,
 .hljs-selector-id,
 .hljs-selector-class {
-	color: #f98181;
+	@apply text-red-600 dark:text-red-400;
 }
 
 .hljs-number,
@@ -317,23 +388,23 @@ input[type='number'] {
 .hljs-literal,
 .hljs-type,
 .hljs-params {
-	color: #fbbc88;
+	@apply text-orange-600 dark:text-orange-300;
 }
 
 .hljs-string,
 .hljs-symbol,
 .hljs-bullet {
-	color: #b9f18d;
+	@apply text-lime-700 dark:text-lime-300;
 }
 
 .hljs-title,
 .hljs-section {
-	color: #faf594;
+	@apply text-yellow-700 dark:text-yellow-200;
 }
 
 .hljs-keyword,
 .hljs-selector-tag {
-	color: #70cff8;
+	@apply text-sky-600 dark:text-sky-300;
 }
 
 .hljs-emphasis {
@@ -342,121 +413,6 @@ input[type='number'] {
 
 .hljs-strong {
 	@apply font-bold;
-}
-
-/* ─── Horizontal rule ─────────────────────────────────────────────────── */
-.editor-content .ProseMirror > hr {
-	@apply border-t-2 border-secondary my-6 mx-0;
-}
-
-/* ─── Images ──────────────────────────────────────────────────────────── */
-
-.editor-content .ProseMirror .img-wrapper {
-	@apply relative inline-block max-w-2xl my-2 mx-1.5;
-
-	&.ProseMirror-selectednode {
-		@apply outline outline-primary rounded-lg;
-
-		> .actions {
-			@apply visible;
-		}
-	}
-	&:hover {
-		> .actions {
-			@apply visible;
-		}
-	}
-
-	> img {
-		@apply rounded-lg;
-	}
-
-	> .actions {
-		@apply absolute top-1 right-1 flex gap-x-1 lg:gap-x-1.5 rounded-sm bg-secondary invisible;
-
-		> .btn {
-			@apply size-9 flex items-center justify-center rounded-sm border-2 border-secondary text-muted-foreground hover:text-secondary-foreground;
-
-			> svg {
-				@apply size-5 lg:size-3.5;
-			}
-
-			&.danger {
-				@apply text-red-500 hover:text-secondary-foreground;
-			}
-		}
-	}
-}
-
-.editor-content .ProseMirror .attachment {
-	@apply max-w-2xl flex items-center gap-x-1 lg:gap-x-1.5 py-1.5 px-2 my-3 rounded-lg bg-secondary;
-
-	&.ProseMirror-selectednode {
-		@apply outline outline-primary rounded-lg;
-
-		> .actions {
-			@apply visible;
-		}
-	}
-
-	&:hover {
-		> .actions {
-			@apply visible;
-		}
-	}
-	> .infos {
-		@apply grow flex flex-col;
-
-		> .name {
-			@apply font-semibold;
-		}
-
-		> .meta {
-			@apply text-muted-foreground text-xs;
-		}
-	}
-
-	> .actions {
-		@apply flex gap-x-2 invisible;
-
-		> .btn {
-			@apply size-9 flex items-center justify-center rounded-sm border-2 border-secondary text-muted-foreground hover:text-secondary-foreground;
-
-			> svg {
-				@apply size-5 lg:size-4;
-			}
-
-			&.danger {
-				@apply text-red-500 hover:text-secondary-foreground;
-			}
-		}
-	}
-}
-
-/* ─── Placeholder ─────────────────────────────────────────────────────── */
-.editor-content .ProseMirror .is-empty::before {
-	content: attr(data-placeholder);
-	float: left;
-	color: var(--editor-muted, #9ca3af);
-	pointer-events: none;
-	height: 0;
-}
-
-/* ─── Drag handle ─────────────────────────────────────────────────────── */
-.drag-handle {
-	@apply z-50 h-8 flex items-center justify-center p-0.5 cursor-grab rounded-md select-none opacity-50 transition-opacity;
-}
-
-.drag-handle:hover {
-	@apply opacity-100;
-}
-
-.drag-handle.dragging {
-	@apply cursor-grabbing opacity-50;
-}
-
-.drag-handle.hide {
-	@apply opacity-0 pointer-events-none;
 }
 
 @layer base {
