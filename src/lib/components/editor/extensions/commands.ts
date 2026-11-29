@@ -2,7 +2,8 @@ import type { Editor } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
 import { Extension } from '@tiptap/core';
 import Suggestion, { type SuggestionProps, type SuggestionKeyDownProps } from '@tiptap/suggestion';
-import { MAX_FILE_SIZE } from '$lib/constant';
+import { ALLOWED_ATTACHMENT_TYPES, ALLOWED_IMAGES_TYPES } from '$lib/constant/index.js';
+import { validateFile } from '$lib/utils/index.js';
 
 export interface CommandItem {
 	icon: string;
@@ -157,6 +158,8 @@ function matchByType(item: CommandItem, node: Node) {
 			return item.icon === 'text';
 		case 'itemEmbed':
 			return item.icon === 'item';
+		case 'attachment':
+			return item.icon === 'attachment';
 		default:
 			return null;
 	}
@@ -165,11 +168,16 @@ function matchByType(item: CommandItem, node: Node) {
 function triggerFileUpload(editor: Editor, isImage: boolean, uploadHandler: UploadHandler) {
 	const input = document.createElement('input');
 	input.type = 'file';
-	input.accept = isImage ? 'image/*' : '*/*';
+	input.accept = isImage ? ALLOWED_IMAGES_TYPES.join(',') : ALLOWED_ATTACHMENT_TYPES.join(',');
 	input.onchange = async () => {
 		const file = input.files?.[0];
 		if (!file) return;
-		if (file.size >= MAX_FILE_SIZE) return;
+
+		const err = validateFile(file);
+		if (err) {
+			//TODO: Show error
+			return;
+		}
 
 		const result = await uploadHandler(file);
 		if (!result) return;

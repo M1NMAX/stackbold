@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { onMount, onDestroy, mount, unmount, getAllContexts } from 'svelte';
 	import GripVertical from '@lucide/svelte/icons/grip-vertical';
+	import Plus from '@lucide/svelte/icons/plus';
 	import { Editor, type JSONContent } from '@tiptap/core';
 	import StarterKit from '@tiptap/starter-kit';
 	import Placeholder from '@tiptap/extension-placeholder';
 	import Typography from '@tiptap/extension-typography';
 	import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
+	import FileHandler from '@tiptap/extension-file-handler';
 	import DragHandle from '@tiptap/extension-drag-handle';
 	import { createLowlight, common } from 'lowlight';
 	import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
@@ -26,6 +28,8 @@
 		buildPruneTr
 	} from './extensions/index.js';
 	import { getItemState } from '$lib/components/item/index.js';
+	import { ALLOWED_ATTACHMENT_TYPES, ALLOWED_IMAGES_TYPES } from '$lib/constant/index.js';
+	import { validateFile, isImage } from '$lib/utils/index.js';
 
 	type CommandMenuProps = {
 		items: CommandItem[];
@@ -43,6 +47,7 @@
 		onSelect: (item: CommandItem) => void;
 		onShow?: () => void;
 		onHidden?: () => void;
+		alignLeft?: boolean;
 	};
 
 	type Props = {
@@ -68,6 +73,8 @@
 	const context = getAllContexts();
 	const itemState = getItemState();
 
+	const HANDLE_SIZE_PX = 24;
+	const HANDLE_GAP_PX = 10;
 	const PLACEHOLDER = "Write, type '/' for commands…";
 	const COMMANDS = createCommandList((() => onUploadFile)(), (() => createItem)());
 	const lowlight = createLowlight(common);
@@ -76,6 +83,7 @@
 	let editor = $state<Editor | null>(null);
 	let editorEl: HTMLDivElement;
 	let placedIds = $state(new Set<string>());
+	let dragHandleEl: HTMLElement | null = null;
 
 	let toolbarFloatEl = $state<HTMLDivElement | null>(null);
 	let toolbarTippy: TippyInstance | null = null;
@@ -159,7 +167,7 @@
 					interactive: true,
 					arrow: false,
 					trigger: 'manual',
-					placement: 'bottom-start',
+					placement: opts.alignLeft ? 'left' : 'bottom-start',
 					onShow: () => opts.onShow?.(),
 					onHidden: () => {
 						const cb = hiddenCb;
@@ -249,24 +257,28 @@
 		}
 	}
 
-	function openBlockMenu(handleEl: HTMLElement, editorInstance: Editor) {
+	function openBlockMenu(handleEl: HTMLElement, currEditor: Editor) {
 		if (!blockMenuNode || blockMenuPosition === null) return;
-
 		const pos = blockMenuPosition;
+
+		currEditor.chain().focus().setNodeSelection(pos).run();
 
 		blockMenu.open({
 			anchorEl: handleEl,
 			items: COMMANDS,
+			alignLeft: true,
 			getReferenceClientRect: () => handleEl.getBoundingClientRect(),
-			isItemActive: (item) => isCommandItemActiveForNode(item, editorInstance, pos),
+			isItemActive: (item) => isCommandItemActiveForNode(item, currEditor, pos),
 			onSelect: (item) => {
-				editorInstance.chain().focus().setNodeSelection(pos).run();
-				item.command(editorInstance);
+				currEditor.chain().focus().setNodeSelection(pos).run();
+				item.command(currEditor);
 			},
 			onShow: () => {
+				currEditor.commands.lockDragHandle();
 				document.addEventListener('keydown', handleBlockMenuKeyDown, true);
 			},
 			onHidden: () => {
+				currEditor.commands.unlockDragHandle();
 				document.removeEventListener('keydown', handleBlockMenuKeyDown, true);
 			}
 		});
@@ -289,29 +301,78 @@
 	function getDragHandleVirtualElement() {
 		if (!editor || blockMenuPosition === null) return null;
 
-		const view = editor.view;
-		const editorRect = view.dom.getBoundingClientRect();
+		const dom = editor.view.nodeDOM(blockMenuPosition);
+		if (!(dom instanceof HTMLElement)) return null;
 
-		let nodeEl: HTMLElement | null = null;
-
-		try {
-			const dom = view.nodeDOM(blockMenuPosition);
-			if (dom instanceof HTMLElement) {
-				nodeEl = dom;
-			}
-		} catch {
-			nodeEl = null;
-		}
-
-		if (!nodeEl) return null;
-
-		const nodeRect = nodeEl.getBoundingClientRect();
-
-		const handleColumnX = Math.max(8, editorRect.left + 4);
+		const rect = dom.getBoundingClientRect();
+		const lineHeight = parseFloat(getComputedStyle(dom).lineHeight) || HANDLE_SIZE_PX;
+		const offsetY = Math.max(0, (lineHeight - HANDLE_SIZE_PX) / 2);
+		const listExtra = dom.tagName === 'LI' ? 24 : 0;
 
 		return {
-			getBoundingClientRect: () => new DOMRect(handleColumnX, nodeRect.top, 1, nodeRect.height)
+			getBoundingClientRect: () =>
+				new DOMRect(rect.left - HANDLE_GAP_PX - listExtra, rect.top + offsetY, 1, HANDLE_SIZE_PX)
 		};
+	}
+
+	function insertBlockBelow() {
+		if (!editor || !blockMenuNode || blockMenuPosition === null) return;
+		const after = blockMenuPosition + blockMenuNode.nodeSize;
+
+		editor
+			.chain()
+			.focus()
+			.insertContentAt(after, { type: 'paragraph' })
+			.setTextSelection(after + 1)
+			.insertContent('/')
+			.run();
+	}
+
+	function createHandleBtn(args: {
+		label: string;
+		icon: typeof GripVertical;
+		onclick: (btn: HTMLButtonElement) => void;
+	}) {
+		const btn = document.createElement('button');
+		btn.type = 'button';
+		btn.className = 'drag-handle-btn';
+		btn.title = args.label;
+		btn.setAttribute('aria-label', args.label);
+		mount(args.icon, {
+			target: btn,
+			props: { size: 18, strokeWidth: 1.75, color: 'currentColor' }
+		});
+
+		btn.addEventListener('click', (e) => {
+			e.stopPropagation();
+			args.onclick(btn);
+		});
+
+		return btn;
+	}
+
+	async function handleFileDropOrPaste(file: File, currEditor: Editor, pos: number | null = null) {
+		const err = validateFile(file);
+		if (err) {
+			//TODO: show error
+			return;
+		}
+
+		const isImg = isImage(file);
+
+		try {
+			const result = await onUploadFile(file);
+			if (!result) return;
+
+			const at = pos ?? currEditor.state.selection.anchor;
+			const content = isImg
+				? { type: 'image', attrs: { src: result.url, alt: result.filename } }
+				: { type: 'attachment', attrs: result };
+
+			currEditor.chain().focus().insertContentAt(at, content).run();
+		} catch (e) {
+			//TODO: Show error;
+		}
 	}
 
 	function updateToolbar() {
@@ -372,7 +433,8 @@
 			extensions: [
 				StarterKit.configure({
 					codeBlock: false,
-					link: { openOnClick: false, enableClickSelection: true }
+					link: { openOnClick: false, enableClickSelection: true },
+					dropcursor: { color: '#e11d48', width: 3 }
 				}),
 				Placeholder.configure({
 					placeholder: ({ node }) => {
@@ -388,34 +450,52 @@
 					onDownload: onDownloadFile,
 					onDelete: onDeleteFile
 				}),
+				FileHandler.configure({
+					allowedMimeTypes: [...ALLOWED_IMAGES_TYPES, ...ALLOWED_ATTACHMENT_TYPES],
+					onDrop: (currentEditor, files, pos) => {
+						files.forEach((file) => handleFileDropOrPaste(file, currentEditor, pos));
+					},
+					onPaste: (currentEditor, files, htmlContent) => {
+						files.forEach((file) => {
+							if (htmlContent) return false;
+							handleFileDropOrPaste(file, currentEditor);
+						});
+					}
+				}),
+
 				ItemEmbedNode.configure({ context, onClickItem, createItem }),
 				createCommandsExtension(commandRenderer, COMMANDS),
 				DragHandle.configure({
 					nested: true,
 					getReferencedVirtualElement: getDragHandleVirtualElement,
-					computePositionConfig: {
-						strategy: 'fixed',
-						placement: 'left'
-					},
 
 					onNodeChange: ({ node }) => {
 						blockMenuNode = node;
 						blockMenuPosition = node ? findNodePosition(node) : null;
+						if (dragHandleEl) dragHandleEl.dataset.active = node ? 'true' : 'false';
 					},
 
 					render: () => {
 						const el = document.createElement('div');
 						el.classList.add('drag-handle');
+						el.dataset.active = 'false';
+						dragHandleEl = el;
 
-						mount(GripVertical, {
-							target: el,
-							props: { size: 20, strokeWidth: 1.5, color: 'currentColor' }
-						});
+						el.append(
+							createHandleBtn({
+								label: 'Click to add block bellow',
+								icon: Plus,
+								onclick: () => insertBlockBelow()
+							}),
 
-						el.addEventListener('click', (e) => {
-							e.stopPropagation();
-							if (editor) openBlockMenu(el, editor);
-						});
+							createHandleBtn({
+								label: 'Drag to move · Click for menu',
+								icon: GripVertical,
+								onclick: (btn) => {
+									if (editor) openBlockMenu(btn, editor);
+								}
+							})
+						);
 
 						return el;
 					}

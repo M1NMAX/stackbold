@@ -1,4 +1,9 @@
-import { DEFAULT_STRING_DELIMITER } from '$lib/constant/index.js';
+import {
+	ALLOWED_ATTACHMENT_TYPES,
+	ALLOWED_IMAGES_TYPES,
+	DEFAULT_STRING_DELIMITER,
+	MAX_FILE_SIZE
+} from '$lib/constant/index.js';
 
 export function getIconKey(filename: string) {
 	if (isImageFile(filename)) return 'image';
@@ -55,4 +60,23 @@ export function incrementFileName(originalName: string, existingNames: string[])
 	} while (existingNames.includes(fileName));
 
 	return fileName;
+}
+
+export function isImage(file: File) {
+	return ALLOWED_IMAGES_TYPES.includes(file.type);
+}
+
+export function validateFile(file: File) {
+	const isImg = ALLOWED_IMAGES_TYPES.includes(file.type);
+	const isAttachment = ALLOWED_ATTACHMENT_TYPES.includes(file.type);
+
+	if (!isImg && !isAttachment) {
+		return `File ${file.name} has an unsupported type (${file.type || 'unknown'})`;
+	}
+
+	if (file.size > MAX_FILE_SIZE) {
+		return `File ${file.name} exceeds the ${MAX_FILE_SIZE / 1024 / 1024} MB limit`;
+	}
+
+	return null;
 }
