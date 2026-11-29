@@ -201,6 +201,220 @@ input[type='number'] {
 	@apply py-0.5 px-1;
 }
 
+/* ------------------- Editor---------------------------------------------*/
+
+.editor-content {
+	@apply max-w-3xl mx-auto outline-none caret-primary;
+
+	.ProseMirror {
+		@apply relative w-full pl-16 text-secondary-foreground text-base outline-none;
+
+		.is-empty::before {
+			content: attr(data-placeholder);
+			color: var(--editor-muted, var(--color-gray-400));
+			@apply float-left h-0 pointer-events-none;
+		}
+
+		> hr {
+			@apply h-6 py-[11px] my-0 border-0 bg-secondary bg-clip-content;
+		}
+
+		p {
+			@apply ml-1;
+		}
+
+		h1 {
+			@apply text-3xl font-bold mt-4 mb-0 mx-1;
+		}
+
+		h2 {
+			@apply text-2xl font-semibold mt-3 mb-0 mx-1;
+		}
+
+		h3 {
+			@apply text-xl font-semibold mt-2 mb-0 mx-1;
+		}
+
+		h1,
+		h2,
+		h3 {
+			&:first-child {
+				@apply mt-0;
+			}
+		}
+
+		ul,
+		ol {
+			@apply pl-5 my-1 mx-0;
+		}
+
+		ul {
+			@apply list-disc;
+		}
+
+		ol {
+			@apply list-decimal;
+		}
+
+		li {
+			@apply my-0.5 mx-0;
+		}
+
+		blockquote {
+			@apply pt-1 pr-0 pb-1 pl-4 my-2 mx-0 border-l-4 border-muted-foreground italic text-muted-foreground;
+		}
+
+		code {
+			@apply py-1 px-2 bg-secondary rounded-md font-mono text-base;
+		}
+
+		pre {
+			@apply py-1.5 px-2.5 my-3 mx-0 bg-secondary rounded-md font-mono text-base overflow-x-auto;
+
+			code {
+				@apply bg-none p-0 text-inherit;
+			}
+		}
+
+		.img-wrapper,
+		.attachment {
+			@apply w-full my-2 rounded-lg;
+
+			&:hover {
+				> .actions {
+					@apply visible;
+				}
+			}
+
+			> .actions {
+				@apply z-50 invisible flex gap-x-1 lg:gap-x-1.5 p-1 rounded-md bg-popover text-popover-foreground shadow-lg;
+
+				> .btn {
+					@apply size-9 lg:size-7 flex items-center justify-center rounded-sm hover:bg-secondary hover:text-secondary-foreground;
+
+					> svg {
+						@apply size-5 lg:size-4 shrink-0;
+					}
+
+					&.danger {
+						@apply text-red-500;
+					}
+				}
+			}
+		}
+
+		.img-wrapper {
+			@apply relative inline-block;
+
+			&.ProseMirror-selectednode::after {
+				content: '';
+				@apply absolute inset-0 rounded-lg bg-primary/20 pointer-events-none;
+			}
+			> img {
+				@apply w-full h-full rounded-lg;
+			}
+
+			> .actions {
+				@apply absolute top-1 right-1;
+			}
+		}
+
+		.attachment {
+			@apply flex items-center gap-x-1 lg:gap-x-1.5 py-1.5 px-2 bg-secondary/70;
+
+			&.ProseMirror-selectednode {
+				@apply bg-primary/20;
+			}
+			> .infos {
+				@apply grow flex gap-2 items-center;
+
+				> .name {
+					@apply font-semibold;
+				}
+
+				> .meta {
+					@apply text-muted-foreground text-xs;
+				}
+			}
+		}
+	}
+}
+
+.drag-handle {
+	@apply pointer-events-none z-20 flex items-center gap-0.5 opacity-0 transition-opacity duration-100;
+
+	&[data-active='true'] {
+		@apply pointer-events-auto opacity-100;
+	}
+
+	> .drag-handle-btn {
+		@apply grid size-6 cursor-grab place-items-center rounded-md border-0 bg-transparent p-0 text-muted-foreground transition-colors duration-100;
+
+		&:hover {
+			@apply bg-accent text-foreground;
+		}
+
+		&:active {
+			@apply cursor-grabbing bg-foreground/15;
+		}
+
+		&:focus-visible {
+			@apply outline-none ring-2 ring-ring;
+		}
+	}
+}
+
+.hljs-comment,
+.hljs-quote {
+	@apply text-neutral-500 dark:text-neutral-600;
+}
+
+.hljs-variable,
+.hljs-template-variable,
+.hljs-attribute,
+.hljs-tag,
+.hljs-regexp,
+.hljs-link,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class {
+	@apply text-red-600 dark:text-red-400;
+}
+
+.hljs-number,
+.hljs-meta,
+.hljs-built_in,
+.hljs-builtin-name,
+.hljs-literal,
+.hljs-type,
+.hljs-params {
+	@apply text-orange-600 dark:text-orange-300;
+}
+
+.hljs-string,
+.hljs-symbol,
+.hljs-bullet {
+	@apply text-lime-700 dark:text-lime-300;
+}
+
+.hljs-title,
+.hljs-section {
+	@apply text-yellow-700 dark:text-yellow-200;
+}
+
+.hljs-keyword,
+.hljs-selector-tag {
+	@apply text-sky-600 dark:text-sky-300;
+}
+
+.hljs-emphasis {
+	@apply italic;
+}
+
+.hljs-strong {
+	@apply font-bold;
+}
+
 @layer base {
 	:root {
 		--background: 0 0% 100%;
@@ -223,6 +437,22 @@ input[type='number'] {
 		--input: 240 5.9% 90%;
 		--ring: 346.8 77.2% 49.8%;
 		--radius: 0.35rem;
+
+		--editor-surface: #ffffff;
+		--editor-bg: #ffffff;
+		--editor-border: #e5e7eb;
+		--editor-text: #111827;
+		--editor-muted: #6b7280;
+		--editor-hover: #f3f4f6;
+		--editor-icon-bg: #f9fafb;
+		--editor-active-bg: #e0e7ff;
+		--editor-active: #4f46e5;
+		--editor-code-bg: #f1f5f9;
+		--editor-blockquote-border: #d1d5db;
+		--editor-selection: #c7d2fe;
+
+		--editor-font-body: ui-sans-serif, system-ui, -apple-system, sans-serif;
+		--editor-font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
 	}
 
 	.dark {

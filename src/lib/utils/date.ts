@@ -1,8 +1,7 @@
 export function timeAgo(date: Date) {
 	const now = Date.now();
 	const past = new Date(date).getTime();
-	const diff = Math.floor((past - now) / 1000); // negative = past
-
+	const diff = Math.floor((past - now) / 1000);
 	const rtf = new Intl.RelativeTimeFormat('en', { style: 'short', numeric: 'auto' });
 
 	const intervals: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -18,7 +17,7 @@ export function timeAgo(date: Date) {
 	for (const [unit, secs] of intervals) {
 		const count = Math.floor(Math.abs(diff) / secs);
 		if (count >= 1) {
-			return rtf.format(-count, unit); // negative = past
+			return rtf.format(-count, unit);
 		}
 	}
 
@@ -32,4 +31,8 @@ export function formatIsoTime(iso: string) {
 		second: '2-digit',
 		hour12: false
 	});
+}
+
+export function getCutOffDate(durationMs: number) {
+	return new Date(Date.now() - durationMs);
 }

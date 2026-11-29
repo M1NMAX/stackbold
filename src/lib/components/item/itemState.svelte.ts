@@ -2,125 +2,299 @@ import type { RouterInputs } from '$lib/trpc/router';
 import type { Item, PropertyRef } from '@prisma/client';
 import { trpc } from '$lib/trpc/client';
 import { getContext, setContext } from 'svelte';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { getToastState } from '$lib/states/index.js';
 import type { Nullable } from '$lib/types.js';
 import { getTRPCErrorMsg } from '$lib/utils/index.js';
 
+export type ItemStatus = 'loading' | 'active' | 'trashed' | 'missing';
+
 export class ItemState {
 	#toastState = getToastState();
+
 	items = $state<Item[]>([]);
 	active = $state<Nullable<string>>(null);
 	collectionId = $state('');
 	viewShortId = $state(0);
 
+	#cache = new SvelteMap<string, Item>();
+	#loaded = new SvelteSet<string>();
+	missing = new SvelteSet<string>();
+
+	#pending = new Set<string>();
+	#inFlight = new Set<string>();
+	#isFlushScheduled = false;
+
+	#generation = 0;
+	#refreshToken = 0;
+
 	constructor(items: Item[]) {
+		this.#setViewItems(items);
+	}
+
+	#hydrate(item: Item) {
+		this.#cache.set(item.id, item);
+		this.#loaded.add(item.id);
+		this.missing.delete(item.id);
+	}
+
+	#setViewItems(items: Item[]) {
+		items.forEach((i) => this.#hydrate(i));
 		this.items = items;
 	}
 
-	#updItem(id: string, item: Item) {
-		this.items = this.items.map((it) => (it.id !== id ? it : item));
+	#patch(id: string, next: Item) {
+		this.#cache.set(id, next);
+		const idx = this.items.findIndex((i) => i.id === id);
+		if (idx !== -1) this.items[idx] = next;
 	}
 
-	#removeItem(id: string) {
-		this.items = this.items.filter((item) => item.id !== id);
+	#upsertView(item: Item) {
+		this.#hydrate(item);
+		const idx = this.items.findIndex((i) => i.id === item.id);
+		if (idx === -1) this.items.push(item);
+		else this.items[idx] = item;
+	}
+
+	#removeFromView(id: string) {
+		this.items = this.items.filter((i) => i.id !== id);
 	}
 
 	getItem(id: string) {
-		return this.items.find((item) => item.id === id);
+		return this.#cache.get(id);
 	}
 
-	async createItem(args: RouterInputs['items']['create']) {
-		const tmpId = crypto.randomUUID();
+	statusOf(id: string): ItemStatus {
+		if (this.missing.has(id)) return 'missing';
+		if (!this.#loaded.has(id)) return 'loading';
+		return this.#cache.get(id)?.deletedAt ? 'trashed' : 'active';
+	}
 
-		try {
-			this.items.push({
-				id: tmpId,
-				collectionId: args.collectionId,
-				name: args.name,
-				createdAt: new Date(),
-				updatedAt: new Date(),
-				properties: []
-			});
+	reset(collectionId: string, viewShortId: number, items: Item[]) {
+		this.#generation++;
+		this.#refreshToken++;
+		this.#cache.clear();
+		this.#loaded.clear();
+		this.missing.clear();
+		this.#pending.clear();
+		this.#inFlight.clear();
+		this.#isFlushScheduled = false;
 
-			const createdItem = await trpc().items.create.mutate({ ...args });
-			this.#updItem(tmpId, createdItem);
-			await this.refresh(this.viewShortId);
-			return createdItem.id;
-		} catch (error) {
-			this.#toastState.error(getTRPCErrorMsg(error));
-			this.#removeItem(tmpId);
+		this.collectionId = collectionId;
+		this.viewShortId = viewShortId;
+		this.active = null;
+		this.#setViewItems([...items]);
+	}
+
+	setViewItems(items: Item[]) {
+		this.#setViewItems([...items]);
+	}
+
+	#flush = () => {
+		const gen = this.#generation;
+		const ids = [...this.#pending];
+		this.#pending.clear();
+		this.#isFlushScheduled = false;
+		if (!ids.length) return;
+
+		const CHUNK = 150;
+		for (let i = 0; i < ids.length; i += CHUNK) {
+			const chunk = ids.slice(i, i + CHUNK);
+			chunk.forEach((id) => this.#inFlight.add(id));
+
+			trpc()
+				.items.batch.query(chunk)
+				.then((response) => {
+					if (gen !== this.#generation) return;
+
+					const found = new Set(response.map((it) => it.id));
+					response.forEach((it) => this.#hydrate(it));
+
+					chunk
+						.filter((id) => !found.has(id))
+						.forEach((id) => {
+							this.#cache.delete(id);
+							this.#loaded.delete(id);
+							this.missing.add(id);
+						});
+				})
+				.catch((error) => {
+					if (gen !== this.#generation) return;
+					this.#toastState.error(getTRPCErrorMsg(error));
+				})
+				.finally(() => {
+					if (gen !== this.#generation) return;
+					chunk.forEach((id) => this.#inFlight.delete(id));
+				});
+		}
+	};
+
+	#scheduleFlush() {
+		if (this.#isFlushScheduled) return;
+		this.#isFlushScheduled = true;
+		setTimeout(this.#flush, 0);
+	}
+
+	requestItem(id: string, opts: { force?: boolean } = {}) {
+		if (this.missing.has(id)) return;
+		if (!opts.force && this.#loaded.has(id)) return;
+		if (this.#pending.has(id) || this.#inFlight.has(id)) return;
+
+		this.#pending.add(id);
+		this.#scheduleFlush();
+	}
+
+	revalidateTrashed(ids: Iterable<string>) {
+		for (const id of ids) {
+			if (this.#cache.get(id)?.deletedAt) this.requestItem(id, { force: true });
 		}
 	}
 
-	async updItem(args: RouterInputs['items']['update'], refresh: boolean = false) {
-		const { id, ...rest } = args;
-		const target = this.getItem(id);
-		if (!target) return;
+	async createItem(args: RouterInputs['items']['create'], refresh: boolean = true) {
+		const gen = this.#generation;
+		const tmpId = crypto.randomUUID();
+		const now = new Date();
+
+		this.items.push({
+			id: tmpId,
+			collectionId: args.collectionId,
+			name: args.name,
+			isDone: false,
+			createdAt: now,
+			updatedAt: now,
+			deletedAt: null,
+			properties: []
+		});
+
 		try {
-			this.#updItem(id, { ...target, ...rest });
+			const created = await trpc().items.create.mutate({ ...args });
+			if (gen !== this.#generation) return created.id;
+			this.#removeFromView(tmpId);
+			this.#upsertView(created);
+			if (refresh) await this.refresh(this.viewShortId);
+			return created.id;
+		} catch (error) {
+			if (gen === this.#generation) {
+				this.#toastState.error(getTRPCErrorMsg(error));
+				this.#removeFromView(tmpId);
+			}
+		}
+		return null;
+	}
+
+	async updItem(args: RouterInputs['items']['update'], refresh: boolean = false) {
+		const gen = this.#generation;
+		const { id, ...rest } = args;
+		const target = this.#cache.get(id);
+		if (!target) return;
+
+		this.#patch(id, { ...target, ...rest });
+		try {
 			await trpc().items.update.mutate(args);
 			if (refresh) await this.refresh(this.viewShortId);
 		} catch (error) {
+			if (gen !== this.#generation) return;
 			this.#toastState.error(getTRPCErrorMsg(error));
-			this.#updItem(id, target);
+			this.#patch(id, target);
 		}
 	}
 
 	async duplicateItem(id: string, refresh: boolean = false) {
+		const gen = this.#generation;
 		try {
-			const createdItem = await trpc().items.duplicate.mutate(id);
-			this.items.push({ ...createdItem });
+			const item = await trpc().items.duplicate.mutate(id);
+			if (gen !== this.#generation) return;
+			this.#upsertView(item);
 			if (refresh) await this.refresh(this.viewShortId);
 		} catch (error) {
+			if (gen !== this.#generation) return;
 			this.#toastState.error(getTRPCErrorMsg(error));
 		}
 	}
 
 	async deleteItem(id: string) {
-		const target = this.getItem(id);
+		const gen = this.#generation;
+		const target = this.#cache.get(id);
 		if (!target) return;
 
-		try {
-			this.#removeItem(id);
-			await trpc().items.delete.mutate(id);
+		const idx = this.items.findIndex((i) => i.id === id);
+		this.#cache.set(id, { ...target, deletedAt: new Date() });
+		if (idx !== -1) this.#removeFromView(id);
 
-			this.#toastState.success('Item deleted successfully');
+		try {
+			await trpc().items.delete.mutate(id);
 		} catch (error) {
+			if (gen !== this.#generation) return;
 			this.#toastState.error(getTRPCErrorMsg(error));
-			this.items.push({ ...target });
+			this.#cache.set(id, target);
+			if (idx !== -1) this.items.splice(Math.min(idx, this.items.length), 0, target);
+		}
+	}
+
+	async restoreItem(id: string) {
+		const gen = this.#generation;
+		try {
+			const restored = await trpc().items.restore.mutate(id);
+			if (gen !== this.#generation) return;
+			this.#hydrate(restored);
+			await this.refresh(this.viewShortId);
+		} catch (error) {
+			if (gen !== this.#generation) return;
+			this.#toastState.error(getTRPCErrorMsg(error));
+		}
+	}
+
+	async purgeItem(id: string) {
+		const gen = this.#generation;
+		try {
+			await trpc().items.purge.mutate(id);
+			if (gen !== this.#generation) return;
+			this.#cache.delete(id);
+			this.#loaded.delete(id);
+			this.#removeFromView(id);
+			this.missing.add(id);
+		} catch (error) {
+			if (gen !== this.#generation) return;
+			this.#toastState.error(getTRPCErrorMsg(error));
 		}
 	}
 
 	async updPropertyRef(id: string, ref: PropertyRef, refresh: boolean = false) {
-		const target = this.getItem(id);
+		const gen = this.#generation;
+		const target = this.#cache.get(id);
 		if (!target) {
 			this.#toastState.error('Invalid property');
 			return;
 		}
 
 		try {
-			const updatedItem = await trpc().items.updateRef.mutate({
+			const updated = await trpc().items.updateRef.mutate({
 				cid: target.collectionId,
 				id,
 				ref
 			});
-
-			this.#updItem(id, { ...updatedItem });
-
+			if (gen !== this.#generation) return;
+			this.#patch(id, { ...updated });
 			if (refresh) await this.refresh(this.viewShortId);
 		} catch (error) {
+			if (gen !== this.#generation) return;
 			this.#toastState.error(getTRPCErrorMsg(error));
-			this.#updItem(target.id, target);
+			this.#patch(id, target);
 		}
 	}
 
 	async refresh(viewShortId: number) {
+		const gen = this.#generation;
+		const token = ++this.#refreshToken;
 		try {
-			this.items = await trpc().items.list.query({
+			const response = await trpc().items.list.query({
 				collectionId: this.collectionId,
 				viewShortId
 			});
+			if (gen !== this.#generation || token !== this.#refreshToken) return;
+			this.#setViewItems(response);
 		} catch (error) {
+			if (gen !== this.#generation || token !== this.#refreshToken) return;
 			this.#toastState.error(getTRPCErrorMsg(error));
 		}
 	}
@@ -146,4 +320,8 @@ export function setItemState(items: () => Item[]) {
 
 export function getItemState() {
 	return getContext<ReturnType<typeof setItemState>>(ITEM_STATE_CTX_KEY);
+}
+
+export function itemStateFromContext(context: Map<any, any>) {
+	return context.get(ITEM_STATE_CTX_KEY) as ItemState;
 }

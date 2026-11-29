@@ -1,14 +1,14 @@
 import {
 	DATABASE_DEGRADED_MS,
 	HEALTH_STATUS,
-	SIXTY_DAY_AGO,
-	STORAGE_DEGRADED_MS,
-	THIRTY_DAY_AGO
+	ONE_DAY_MS,
+	STORAGE_DEGRADED_MS
 } from '$lib/constant/index.js';
 import { removeObject, statObject, uploadObject } from '$lib/server/minio';
 import { prisma } from '$lib/server/prisma';
 import { adminProcedure, createTRPCRouter } from '$lib/trpc/t';
 import type { ServiceHealth } from '$lib/types';
+import { getCutOffDate } from '$lib/utils';
 import { TRPCError } from '@trpc/server';
 
 export const admin = createTRPCRouter({
@@ -37,8 +37,8 @@ async function systemSummary() {
 }
 
 async function usersSummary() {
-	const thirtyDaysAgo = new Date(Date.now() - THIRTY_DAY_AGO);
-	const sixtyDaysAgo = new Date(Date.now() - SIXTY_DAY_AGO);
+	const thirtyDaysAgo = getCutOffDate(30 * ONE_DAY_MS);
+	const sixtyDaysAgo = getCutOffDate(2 * 30 * ONE_DAY_MS);
 
 	const [total, newUsersThisPeriod, newUsersPrevPeriod, mau, mauPrevPeriod] =
 		await prisma.$transaction([
@@ -88,8 +88,8 @@ async function listUsers() {
 }
 
 async function collectionsSummary() {
-	const thirtyDaysAgo = new Date(Date.now() - THIRTY_DAY_AGO);
-	const sixtyDaysAgo = new Date(Date.now() - SIXTY_DAY_AGO);
+	const thirtyDaysAgo = getCutOffDate(30 * ONE_DAY_MS);
+	const sixtyDaysAgo = getCutOffDate(2 * 30 * ONE_DAY_MS);
 
 	const [
 		totalCollections,

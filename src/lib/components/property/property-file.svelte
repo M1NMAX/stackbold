@@ -14,7 +14,6 @@
 		DEFAULT_STRING_DELIMITER,
 		FILE_ICONS,
 		MAX_FILE_NAME_OVERVIEW_LENGTH,
-		MAX_FILE_SIZE,
 		MAX_PROPERTY_FILE_COUNT,
 		MAX_VISIBLE_FILES
 	} from '$lib/constant/index.js';
@@ -23,15 +22,14 @@
 	import { getToastState, ModalState } from '$lib/states/index.js';
 	import {
 		extractFilenameFromUrl,
-		isAudioFile,
-		isImageFile,
-		isVideoFile,
+		getIconKey,
 		joinFilesName,
 		separateMultiselectOptions,
 		tm,
 		truncateTextMiddle,
 		uploadFileToUrl,
-		useId
+		useId,
+		validateFile
 	} from '$lib/utils/index.js';
 	import { getItemState } from '$lib/components/item/index.js';
 
@@ -65,8 +63,9 @@
 		try {
 			const file = input.files[0];
 
-			if (file.size >= MAX_FILE_SIZE) {
-				toastState.error(`File ${file.name} exceeds the allowed size limit`);
+			const err = validateFile(file);
+			if (err) {
+				toastState.error(err);
 				return;
 			}
 
@@ -126,12 +125,6 @@
 		} finally {
 			toastState.remove(tid);
 		}
-	}
-	function getIconKey(filename: string) {
-		if (isImageFile(filename)) return 'image';
-		else if (isVideoFile(filename)) return 'video';
-		else if (isAudioFile(filename)) return 'audio';
-		else return 'text';
 	}
 
 	$effect(() => {

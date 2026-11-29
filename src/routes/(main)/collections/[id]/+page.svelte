@@ -7,7 +7,7 @@
 	import debounce from 'debounce';
 	import { goto, preloadData, pushState } from '$app/navigation';
 	import type { RouterInputs } from '$lib/trpc/router';
-	import { tm, noCheck } from '$lib/utils/index.js';
+	import { tm, noCheck, uploadFileToUrl, extractFilenameFromUrl } from '$lib/utils/index.js';
 	import {
 		Breadcrumb,
 		BreadcrumbItem,
@@ -23,24 +23,29 @@
 	import {
 		COLLECTION_PAGE_PANEL_CTX_KEY,
 		DEBOUNCE_INTERVAL,
+		DEFAULT_EDITOR_CONTENT,
 		MAX_COLLECTION_NAME_LENGTH,
 		SCREEN_LG_MEDIA_QUERY
 	} from '$lib/constant/index.js';
 	import { CollectionMenu, getCollectionState } from '$lib/components/collection/index.js';
-	import { ModalState } from '$lib/states/index.js';
+	import { getToastState, ModalState } from '$lib/states/index.js';
 	import ItemPage from './item/[itemid=id]/+page.svelte';
 	import StructurePage from './structure/+page.svelte';
 	import { getContext, onMount, tick } from 'svelte';
-	import { escapeKeydown, autosizeTextarea } from '$lib/actions/index.js';
-	import { getNameSchema } from '$lib/schema';
+	import { escapeKeydown } from '$lib/actions/index.js';
+	import { getNameSchema, type Content } from '$lib/schema';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { ViewSettingsMenu, getViewState } from '$lib/components/view/index.js';
+	import { Editor } from '$lib/components/editor';
+	import type { JSONContent } from '@tiptap/core';
+	import { ITEM_NODE_NAME } from '$lib/components/editor/extensions';
 
 	let { data } = $props();
 
 	const collectionState = getCollectionState();
 	const viewState = getViewState();
 	const itemState = getItemState();
+	const toastState = getToastState();
 
 	const collection = $derived(collectionState.getCollection(data.cid)!);
 	const view = $derived(viewState.getViewByShortId(viewState.viewShortId)!);
@@ -92,6 +97,77 @@
 		const description = (e.target as HTMLTextAreaElement).value;
 
 		updCollectionDebounced({ description });
+	}
+
+	async function saveContent(args: Omit<RouterInputs['collections']['saveContent'], 'id'>) {
+		await collectionState.saveContent({ ...args, id: collection.id });
+	}
+
+	const saveContentDebounced = debounce(saveContent, DEBOUNCE_INTERVAL);
+
+	function appendItemToContent(id: string) {
+		const base = toEditorContent(collection.content) ?? DEFAULT_EDITOR_CONTENT;
+		const content = base.content ?? [];
+
+		//check if doc include item
+		// const already = JSON.stringify(content).includes(`"itemId":"${id}"`);
+		return { ...base, content: [...content, { type: ITEM_NODE_NAME, attrs: { id } }] };
+	}
+
+	async function handleUploadAttachment(file: File) {
+		const uploadUrl = await collectionState.getAttachmentUploadUrl({
+			collectionId: collection.id,
+			filename: file.name
+		});
+
+		if (!uploadUrl) return null;
+
+		const response = await uploadFileToUrl(uploadUrl, file);
+		if (!response.ok) return null;
+
+		return collectionState.confirmAttachment({
+			collectionId: collection.id,
+			filename: file.name,
+			mimeType: file.type,
+			size: file.size,
+			key: extractFilenameFromUrl(uploadUrl)
+		});
+	}
+
+	async function handleDownloadAttachment(key: string) {
+		if (!key || key.trim() === '') return;
+		const tid = toastState.loading('Downloading attachment...');
+
+		try {
+			const response = await collectionState.getAttachmentDownloadUrl({
+				collectionId: collection.id,
+				key
+			});
+
+			if (!response) return;
+			const link = document.createElement('a');
+			link.href = response.url;
+			link.download = response.filename;
+
+			link.style.display = 'none';
+			document.body.appendChild(link);
+			link.click();
+
+			document.body.removeChild(link);
+		} catch (_) {
+			toastState.error();
+		} finally {
+			toastState.remove(tid);
+		}
+	}
+
+	async function handleDeleteAttachment(key: string) {
+		if (!key || key.trim() === '') return;
+		await collectionState.orphanAttachment({ key, collectionId: collection.id });
+	}
+
+	function handleEditorCreateItem() {
+		return itemState.createItem({ name: '', collectionId: collection.id }, false);
 	}
 
 	async function handleCreateItem(e: SubmitEvent & { currentTarget: HTMLFormElement }) {
@@ -156,6 +232,8 @@
 	// View
 	const VIEW_STORAGE_KEY = $derived(`collection-${collection.id}-view`);
 	async function onViewChange(value: string) {
+		const viewShortId = +value;
+
 		if (panelState.isOpen) {
 			await new Promise<void>((resolve) => {
 				const handleNavigation = () => {
@@ -168,12 +246,15 @@
 			});
 		}
 
-		localStorage.setItem(VIEW_STORAGE_KEY, JSON.stringify(+value));
-		page.url.searchParams.set('view', value);
-		await goto(`?${page.url.searchParams.toString()}`);
-		await itemState.refresh(+value);
-		viewState.viewShortId = +value;
-		itemState.viewShortId = +value;
+		localStorage.setItem(VIEW_STORAGE_KEY, JSON.stringify(viewShortId));
+
+		const url = new URL(page.url);
+		url.searchParams.set('view', value);
+		await goto(url, { noScroll: true, keepFocus: true });
+
+		await itemState.refresh(viewShortId);
+		viewState.viewShortId = viewShortId;
+		itemState.viewShortId = viewShortId;
 	}
 
 	function isCollectionEmpty() {
@@ -185,11 +266,17 @@
 		isNewItemInputVisible = false;
 	}
 
+	function toEditorContent(value: unknown) {
+		if (value && typeof value === 'object' && !Array.isArray(value) && 'type' in value) {
+			return value as JSONContent;
+		}
+		return DEFAULT_EDITOR_CONTENT as JSONContent;
+	}
+
 	$effect(() => {
 		data.cid;
 		search = '';
 	});
-
 
 	$effect(() => {
 		if (!isNewItemInputVisible) return;
@@ -214,12 +301,15 @@
 			document.removeEventListener('keydown', handleKeydown);
 		};
 	});
+
+	let check = $state(true);
 </script>
 
 <PageContainer
 	icon={collection.icon}
 	title={collection ? collection.name : ''}
 	class={tm(panelState.isOpen && 'w-0 md:w-1/2')}
+	contentClass="md:px-6"
 >
 	{#snippet topActions()}
 		<div class="flex justify-end items-center gap-x-1.5">
@@ -262,82 +352,85 @@
 	{#if renameCollectionError}
 		<span class="text-primary"> {renameCollectionError}</span>
 	{/if}
-	{#if !collection.isDescHidden}
-		{@const descriptionId = `collection-${collection.id}-description`}
-		<label for={descriptionId} class="sr-only"> Collection description </label>
-		<textarea
- 			{@attach autosizeTextarea(descriptionId)}
-			id={descriptionId}
-			value={collection.description}
-			oninput={handleOnInputCollectionDesc}
-			spellcheck={false}
-			class="textarea ghost mb-2"
-		></textarea>
-	{/if}
-
-	<div class="flex justify-between gap-x-1 lg:gap-x-1.5 mb-0.5">
-		<VSelector
-			title="Views"
-			value={view.shortId.toString()}
-			options={viewState.views.map((v) => ({
-				id: v.shortId.toString(),
-				icon: v.type,
-				label: v.name
-			}))}
-			onchange={onViewChange}
-		/>
-
-		<div class="flex items-center gap-x-1 lg:gap-x-1.5">
-			<ExpandableSearchInput placeholder="Find item" bind:value={search} />
-			<ViewSettingsMenu {view} />
-		</div>
-	</div>
-
-	{#if isEmpty || items.length === 0}
-		{@render noItem()}
+	{#if !collection.itemsOnly}
+		{#key collection.id}
+			<Editor
+				content={toEditorContent(collection.content)}
+				onUpdate={(content) => saveContentDebounced({ content: content as Content })}
+				onUploadFile={handleUploadAttachment}
+				onDownloadFile={handleDownloadAttachment}
+				onDeleteFile={handleDeleteAttachment}
+				createItem={handleEditorCreateItem}
+				onClickItem={clickItem}
+			/>
+		{/key}
 	{:else}
-		<Items
-			{view}
-			{items}
-			scrollTop={isLargeScreen.current ? scrollTop : 0}
-			clickOpenItem={(id) => clickItem(id)}
-		/>
+		<div class="flex justify-between gap-x-1 lg:gap-x-1.5 mb-0.5">
+			<VSelector
+				title="Views"
+				value={view.shortId.toString()}
+				options={viewState.views.map((v) => ({
+					id: v.shortId.toString(),
+					icon: v.type,
+					label: v.name
+				}))}
+				onchange={onViewChange}
+			/>
+
+			<div class="flex items-center gap-x-1 lg:gap-x-1.5">
+				<ExpandableSearchInput placeholder="Find item" bind:value={search} />
+				<ViewSettingsMenu {view} />
+			</div>
+		</div>
+
+		{#if isEmpty || items.length === 0}
+			{@render noItem()}
+		{:else}
+			<Items
+				{view}
+				{items}
+				scrollTop={isLargeScreen.current ? scrollTop : 0}
+				clickOpenItem={(id) => clickItem(id)}
+			/>
+		{/if}
 	{/if}
 	{#snippet footer()}
-		<PageFooter class="flex">
-			{#if isNewItemInputVisible}
-				<form onsubmit={handleCreateItem} class="relative w-full">
-					<div class="input-left-icon">
+		{#if collection.itemsOnly}
+			<PageFooter class="flex">
+				{#if isNewItemInputVisible}
+					<form onsubmit={handleCreateItem} class="relative w-full">
+						<div class="input-left-icon">
+							<Plus />
+						</div>
+						<label for="new-item-name" class="sr-only"> Item name</label>
+						<input
+							bind:value={itemName}
+							use:escapeKeydown
+							id="new-item-name"
+							name="new-item-name"
+							placeholder="New item"
+							autocomplete="off"
+							class="input secondary icon-left !h-10 lg:!h-9"
+							onfocusout={() => shouldCleanNewItemInput()}
+							onescapekey={() => shouldCleanNewItemInput()}
+						/>
+					</form>
+				{:else}
+					<Button
+						theme="secondary"
+						class="h-10 lg:h-9 grow justify-between text-left text-muted-foreground"
+						onclick={() => (isNewItemInputVisible = true)}
+					>
 						<Plus />
-					</div>
-					<label for="new-item-name" class="sr-only"> Item name</label>
-					<input
-						bind:value={itemName}
-						use:escapeKeydown
-						id="new-item-name"
-						name="new-item-name"
-						placeholder="New item"
-						autocomplete="off"
-						class="input secondary icon-left !h-10 lg:!h-9"
-						onfocusout={() => shouldCleanNewItemInput()}
-						onescapekey={() => shouldCleanNewItemInput()}
-					/>
-				</form>
-			{:else}
-				<Button
-					theme="secondary"
-					class="h-10 lg:h-9 grow justify-between text-left text-muted-foreground"
-					onclick={() => (isNewItemInputVisible = true)}
-				>
-					<Plus />
-					<span class="grow"> New item </span>
-					<Shortcut class="hidden lg:inline-flex">
-						<span>Alt</span>
-						<span>N</span>
-					</Shortcut>
-				</Button>
-			{/if}
-		</PageFooter>
+						<span class="grow"> New item </span>
+						<Shortcut class="hidden lg:inline-flex">
+							<span>Alt</span>
+							<span>N</span>
+						</Shortcut>
+					</Button>
+				{/if}
+			</PageFooter>
+		{/if}
 	{/snippet}
 </PageContainer>
 

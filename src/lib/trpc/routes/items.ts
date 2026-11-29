@@ -1,6 +1,7 @@
 import {
 	DEFAULT_STRING_DELIMITER,
 	NAME_FIELD,
+	ONE_DAY_MS,
 	PROPERTIES_WITH_LISTABLE_OPTIONS,
 	PROPERTIES_WITHOUT_REF
 } from '$lib/constant/index.js';
@@ -25,6 +26,7 @@ import {
 import type { PropertyWithOptions } from '$lib/types';
 import {
 	aggregatePropertyValue,
+	getCutOffDate,
 	getPropertyRefValue,
 	incrementFileName
 } from '$lib/utils/index.js';
@@ -50,7 +52,7 @@ const itemCreateSchema = z.object({
 });
 
 const itemUpdateSchema = itemCreateSchema
-	.extend({ id: z.string() })
+	.extend({ id: z.string(), isDone: z.boolean().optional() })
 	.partial({ name: true, collectionId: true });
 
 const refUpdateSchema = z.object({
@@ -66,11 +68,13 @@ const fileUploadSchema = z.object({
 });
 
 export const items = createTRPCRouter({
+	dashboard: protectedProcedure.query(async ({ ctx }) => await listDashboardItem(ctx.userId)),
+
 	list: protectedProcedure.input(itemListSchema).query(async ({ input }) => await listItems(input)),
 
-	dashboard: protectedProcedure.query(
-		async ({ ctx: { userId } }) => await listDashboardItem(userId)
-	),
+	batch: protectedProcedure
+		.input(z.array(z.string()))
+		.query(async ({ input }) => await batchItems(input)),
 
 	load: protectedProcedure
 		.input(z.string())
@@ -82,7 +86,7 @@ export const items = createTRPCRouter({
 
 	duplicate: protectedProcedure
 		.input(z.string())
-		.mutation(async ({ input }) => await duplicateItem(input)),
+		.mutation(async ({ input, ctx }) => await duplicateItem(input, ctx.userId)),
 
 	update: protectedProcedure
 		.input(itemUpdateSchema)
@@ -91,24 +95,21 @@ export const items = createTRPCRouter({
 				await prisma.item.update({ where: { id }, data: { ...rest } })
 		),
 
-	delete: protectedProcedure.input(z.string()).mutation(async ({ input: id, ctx: { userId } }) => {
-		const item = await prisma.item.findUniqueOrThrow({
-			where: { id },
-			select: { collection: true }
-		});
-		if (item.collection.ownerId !== userId) throw new TRPCError({ code: 'UNAUTHORIZED' });
-
-		const objectsList = await listObjects(
-			`collections/collection-${item.collection.id}/item-${id}/`
-		);
-		await removeObjects(objectsList);
-
-		await prisma.item.delete({ where: { id } });
-	}),
-
 	updateRef: protectedProcedure
 		.input(refUpdateSchema)
 		.mutation(async ({ input }) => await updateRef(input)),
+
+	delete: protectedProcedure
+		.input(z.string())
+		.mutation(async ({ input, ctx }) => await deleteItem(input, ctx.userId)),
+
+	restore: protectedProcedure
+		.input(z.string())
+		.mutation(async ({ input, ctx }) => await restoreItem(input, ctx.userId)),
+
+	purge: protectedProcedure
+		.input(z.string())
+		.mutation(async ({ input, ctx }) => await purgeItem(input, ctx.userId)),
 
 	fileUploadUrl: protectedProcedure.input(fileUploadSchema).mutation(async ({ input }) => {
 		const [property, item] = await getFilePropertyAndItem(input.pid, input.id);
@@ -145,6 +146,15 @@ export const items = createTRPCRouter({
 	})
 });
 
+async function canAccessItem(id: string, userId: string) {
+	const item = await prisma.item.findUnique({ where: { id }, include: { collection: true } });
+
+	if (!item) throw new TRPCError({ code: 'BAD_REQUEST' });
+	if (item.collection.ownerId !== userId) throw new TRPCError({ code: 'UNAUTHORIZED' });
+
+	return item;
+}
+
 async function listItems(args: z.infer<typeof itemListSchema>) {
 	const { collectionId, viewShortId } = args;
 
@@ -158,6 +168,7 @@ async function listItems(args: z.infer<typeof itemListSchema>) {
 		prisma.item.findMany({
 			where: {
 				collectionId,
+				deletedAt: null,
 				...(view.filters.length > 0 && {
 					AND: view.filters.map((filter) => ({
 						properties: {
@@ -197,6 +208,11 @@ async function listItems(args: z.infer<typeof itemListSchema>) {
 	}
 
 	return sortItems(updItems, view.sorts, properties);
+}
+
+async function batchItems(ids: string[]) {
+	// TODO: add property values injection
+	return await prisma.item.findMany({ where: { id: { in: ids } } });
 }
 
 async function injectBundleRefsItems(items: Item[], properties: Property[]) {
@@ -433,13 +449,13 @@ async function injectBundleRefs(item: Item, properties: Property[]) {
 	return item;
 }
 
-async function duplicateItem(id: string) {
-	const target = await prisma.item.findUniqueOrThrow({ where: { id } });
+async function duplicateItem(id: string, userId: string) {
+	const target = await canAccessItem(id, userId);
 	const properties = await prisma.property.findMany({
 		where: { collectionId: target.collectionId }
 	});
 
-	const { id: _1, createdAt: _2, updatedAt: _3, ...rest } = target;
+	const { id: _1, createdAt: _2, updatedAt: _3, collection: _4, ...rest } = target;
 	const createdProperties = properties.filter((property) => property.type === PropertyType.CREATED);
 	const bundleProperties = properties.filter((property) => isBundleValueInjectable(property));
 	const bidirectionalProperties = properties.filter((property) =>
@@ -465,6 +481,42 @@ async function duplicateItem(id: string) {
 	]);
 
 	return updatedItem;
+}
+
+async function deleteItem(id: string, userId: string) {
+	await canAccessItem(id, userId);
+
+	await prisma.item.update({ where: { id }, data: { deletedAt: new Date() } });
+}
+
+async function restoreItem(id: string, userId: string) {
+	await canAccessItem(id, userId);
+
+	return await prisma.item.update({ where: { id }, data: { deletedAt: null } });
+}
+
+async function purgeItem(id: string, userId: string) {
+	const item = await canAccessItem(id, userId);
+
+	await purgeItemObjsAndData(item);
+}
+
+async function purgeItemObjsAndData(item: Item) {
+	const path = `collections/collection-${item.collectionId}/item-${item.id}`;
+	const objs = await listObjects(path);
+	await removeObjects(objs);
+
+	await prisma.item.delete({ where: { id: item.id } });
+}
+
+export async function purgeItens() {
+	const orphanItens = await prisma.item.findMany({
+		where: { deletedAt: { lte: getCutOffDate(ONE_DAY_MS) } }
+	});
+
+	for (const item of orphanItens) {
+		await purgeItemObjsAndData(item);
+	}
 }
 
 async function updateRef(args: z.infer<typeof refUpdateSchema>) {
