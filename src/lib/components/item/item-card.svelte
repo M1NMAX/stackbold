@@ -97,7 +97,7 @@
 	{ondragstart}
 	class={tm(
 		'w-full flex flex-col items-start p-1.5 gap-y-1 rounded-md select-none bg-secondary/50 hover:bg-secondary/60 group',
-		item.id === itemState.active && 'border border-primary bg-secondary/80'
+		item.id === itemState.active && 'outline-2 outline-primary outline-offset-1'
 	)}
 >
 	{#if isEditing(itemInputId)}

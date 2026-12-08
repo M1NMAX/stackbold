@@ -104,7 +104,7 @@
 					<tr
 						class={tm(
 							'font-medium text-base whitespace-nowrap border-y border-secondary hover:bg-muted/40 group',
-							item.id === itemState.active && 'border-r-2 border-r-primary bg-secondary/70'
+							item.id === itemState.active && 'outline-2 outline-primary'
 						)}
 					>
 						<td class="flex items-center justify-between pl-2 pr-1">
@@ -128,7 +128,7 @@
 						</td>
 
 						{#each properties as property (property.id)}
-							<td class="border last:border-r-0 px-2">
+							<td class="border px-2">
 								<PropertyValue {view} {property} {item} />
 							</td>
 						{/each}

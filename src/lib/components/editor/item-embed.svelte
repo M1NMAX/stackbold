@@ -1,11 +1,12 @@
 <script lang="ts">
+	import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
 	import { ViewType } from '@prisma/client';
 	import { PropertyValue, getPropertyState } from '$lib/components/property/index.js';
 	import { getItemState } from '$lib/components/item/index.js';
 	import { getCollectionState } from '$lib/components/collection/index.js';
 	import { tm } from '$lib/utils/index.js';
 	import { DEBOUNCE_INTERVAL } from '$lib/constant/index.js';
-	import { Checkbox } from '$lib/components/base/index.js';
+	import { Button, Checkbox } from '$lib/components/base/index.js';
 	import debounce from 'debounce';
 	import { tick } from 'svelte';
 
@@ -157,7 +158,11 @@
 	<div
 		data-active={item.id === itemState.active ? '' : undefined}
 		aria-current={item.id === itemState.active ? 'true' : undefined}
-		class="flex w-full cursor-pointer items-start gap-x-2 border-r-2 border-transparent p-1.5 transition-colors hover:bg-secondary/60 data-[active]:border-primary data-[active]:bg-secondary/80"
+		class="group relative isolate flex w-full cursor-pointer items-start gap-x-2 my-2.5 p-1
+				before:absolute before:inset-y-0 before:-z-10
+				before:left-[calc(50%-50cqw)] before:w-[100cqw]
+				before:border-r-2 before:border-transparent before:transition-colors
+				data-[active]:before:border-primary data-[active]:before:bg-secondary/70"
 		onclick={() => onClickItem(item.id)}
 	>
 		{#if isTaskModeEnabled}
@@ -191,5 +196,18 @@
 				{/each}
 			</div>
 		</div>
+
+		<Button
+			onclick={(e) => {
+				e.stopPropagation();
+				onClickItem(item.id);
+			}}
+			variant="compact"
+			theme="secondary"
+			class="mouse:invisible mouse:group-hover:visible"
+		>
+			<PanelLeftOpen class="hidden md:block" />
+			<span> Open </span>
+		</Button>
 	</div>
 {/if}
