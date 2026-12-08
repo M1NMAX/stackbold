@@ -39,10 +39,10 @@
 		Field,
 		Tooltip,
 		Badge,
-		Checkbox
+		Checkbox,
+		TextareaAutosize
 	} from '$lib/components/base/index.js';
 	import type { PropertyWithOptions } from '$lib/types.js';
-	import { autosizeTextarea } from '$lib/actions/index.js';
 
 	type Props = {
 		property: PropertyWithOptions;
@@ -236,15 +236,14 @@
 	<Field>
 		<Label for={taId} name={property.name} icon={property.type.toLowerCase()} />
 		{#if property.type === PropertyType.TEXT}
-			<textarea
-    			{@attach autosizeTextarea(taId)}
+			<TextareaAutosize
+				{value}
 				id={taId}
 				name={property.name}
-				{value}
 				maxlength={MAX_PROPERTY_TEXT_LENGTH}
 				oninput={handleOnInput}
-				class="textarea ghost"
-			></textarea>
+				ghost
+			/>
 		{:else if property.type === PropertyType.NUMBER}
 			<input
 				id={property.id}

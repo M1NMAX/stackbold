@@ -44,11 +44,11 @@
 		HSeparator,
 		Checkbox,
 		Select,
-		Tooltip
+		Tooltip,
+		TextareaAutosize
 	} from '$lib/components/base/index.js';
 	import { tick } from 'svelte';
 	import type { PropertyWithOptions } from '$lib/types.js';
-	import { autosizeTextarea } from '$lib/actions/index.js';
 
 	type Props = {
 		view: View;
@@ -179,7 +179,11 @@
 				: ''
 		)}
 	>
-		<Checkbox checked={value == 'true'} onchange={handleCheckboxChange} class="border-secondary-foreground" />
+		<Checkbox
+			checked={value == 'true'}
+			onchange={handleCheckboxChange}
+			class="border-secondary-foreground"
+		/>
 		<span class={tm('font-semibold', isTableView() ? 'sr-only' : '')}>{property.name} </span>
 	</label>
 {:else if property.type === PropertyType.SELECT && shouldShowTrigger()}
@@ -280,8 +284,7 @@
 
 		<label for={property.id} class={labelClass}> {property.name} </label>
 
-		<textarea
-    		{@attach autosizeTextarea(property.id)}
+		<TextareaAutosize
 			{value}
 			id={property.id}
 			name={property.name}
@@ -289,8 +292,8 @@
 			maxlength={MAX_PROPERTY_TEXT_LENGTH}
 			oninput={handleOnInput}
 			onkeypress={handleEnterKeypress}
-			class="textarea ghost"
-		></textarea>
+			ghost
+		/>
 	</AdaptiveWrapper>
 {:else if property.type === PropertyType.NUMBER && shouldShowTrigger()}
 	<AdaptiveWrapper bind:open={wrapperState.isOpen} floatingAlign="start" triggerClass={buttonClass}>
