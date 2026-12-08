@@ -120,7 +120,7 @@
 	});
 </script>
 
-<PageContainer title={item ? item.name : ''} sidebar={!data.insidePanel}>
+<PageContainer initialHeading={false} title={item ? item.name : ''}>
 	{#snippet topActions()}
 		{#if data.insidePanel}
 			<Button theme="secondary" variant="icon" onclick={() => goBack()}>
@@ -131,53 +131,34 @@
 		{/if}
 	{/snippet}
 
-	{#snippet breadcrumbs()}
-		{#if !data.insidePanel}
-			<Breadcrumb class="hidden lg:flex">
-				<BreadcrumbItem icon="collections" name="Collections" link="/collections" />
-				<BreadcrumbItem
-					icon={collection.icon}
-					name={collection.name}
-					link={`/collections/${collection.id}?view=${getCollectionView(collection)}`}
-				/>
-				<BreadcrumbItem icon="item" name={item.name} last />
-			</Breadcrumb>
+	<div class="w-full flex">
+		{#if collection.isTaskModeEnabled}
+			<div class="mt-1">
+				<Checkbox checked={isDone} onchange={() => toggleIsDone()} size="xl" />
+			</div>
 		{/if}
-	{/snippet}
 
-	{#snippet actionsRow()}
-		<div class="w-full flex">
-			{#if collection.isTaskModeEnabled}
-				<div class="mt-1">
-					<Checkbox checked={isDone} onchange={() => toggleIsDone()} />
-				</div>
-			{/if}
+		<TextareaAutosize
+			name="name"
+			value={item.name}
+			oninput={handleUpdItemName}
+			spellcheck={false}
+			maxlength={MAX_ITEM_NAME_LENGTH}
+			placeholder="Name"
+			class="py-0"
+			ghost
+			large
+		/>
+	</div>
 
-			{#key isReady}
-				<textarea
-				    {@attach autosizeTextarea(`item-${item.id}-name`)}
-					name="name"
-					value={item.name}
-					oninput={handleUpdItemName}
-					spellcheck={false}
-					maxlength={MAX_ITEM_NAME_LENGTH}
-					placeholder="Name"
-					class="textarea ghost xl"
-				></textarea>
-			{/key}
-		</div>
-	{/snippet}
-
-	{#key isReady}
-		{#each propertyState.properties as property}
-			<PropertyInput
-				{property}
-				value={getPropertyRefValue(item.properties, property.id)}
-				onchange={(value) => updPropertyRef({ id: property.id, value })}
-				itemId={item.id}
-			/>
-		{/each}
-	{/key}
+	{#each propertyState.properties as property}
+		<PropertyInput
+			{property}
+			value={getPropertyRefValue(item.properties, property.id)}
+			onchange={(value) => updPropertyRef({ id: property.id, value })}
+			itemId={item.id}
+		/>
+	{/each}
 
 	{#snippet footer()}
 		{#if data.insidePanel}

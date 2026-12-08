@@ -301,15 +301,13 @@
 			document.removeEventListener('keydown', handleKeydown);
 		};
 	});
-
-	let check = $state(true);
 </script>
 
 <PageContainer
 	icon={collection.icon}
 	title={collection ? collection.name : ''}
 	class={tm(panelState.isOpen && 'w-0 md:w-1/2')}
-	contentClass="md:px-6"
+	contentClass={tm(collection.itemsOnly ? 'md:px-6' : '@container overflow-x-clip px-0 md:px-0')}
 >
 	{#snippet topActions()}
 		<div class="flex justify-end items-center gap-x-1.5">
@@ -328,14 +326,12 @@
 		</div>
 	{/snippet}
 
-	{#snippet breadcrumbs()}
-		<Breadcrumb class="hidden lg:flex lg:grow">
-			<BreadcrumbItem icon="collections" name="Collections" link="/collections" />
-			<BreadcrumbItem icon={collection.icon} name={collection.name} last />
-		</Breadcrumb>
-	{/snippet}
-
-	{#snippet actionsRow()}
+	<div
+		class={tm(
+			'w-full flex items-center gap-x-2 mb-2',
+			collection.itemsOnly ? '' : 'max-w-3xl mx-auto px-2 mouse:@xl:px-16'
+		)}
+	>
 		<IconPicker name={collection.icon} onIconChange={(icon) => updCollection({ icon })} />
 		<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
 		<input
@@ -347,7 +343,7 @@
 			oninput={handleOnInputCollectionName}
 			class="grow font-semibold text-2xl md:text-3xl focus:outline-none bg-transparent"
 		/>
-	{/snippet}
+	</div>
 
 	{#if renameCollectionError}
 		<span class="text-primary"> {renameCollectionError}</span>

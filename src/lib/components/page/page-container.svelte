@@ -1,22 +1,20 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Menu from '@lucide/svelte/icons/menu';
-	import type { Snippet } from 'svelte';
 	import { tm } from '$lib/utils/index.js';
 	import { Button } from '$lib/components/base/index.js';
 	import { ANIMATION_DURATION, PAGE_ICONS } from '$lib/constant/index.js';
-	import { fly } from 'svelte/transition';
 	import { getSidebarState } from '$lib/components/sidebar/index.js';
 	import { UserMenu } from '$lib/components/user/index.js';
+	import { fly } from 'svelte/transition';
 
 	type Props = {
 		icon?: string;
 		title: string;
 		children: Snippet;
 		isBase?: boolean;
-		sidebar?: boolean;
-		breadcrumbs?: Snippet;
-		actionsRow?: Snippet;
+		initialHeading?: boolean;
 		topActions?: Snippet;
 		footer?: Snippet;
 		class?: string;
@@ -27,18 +25,15 @@
 		title,
 		children,
 		isBase = false,
-		sidebar = true,
-		breadcrumbs,
-		actionsRow,
+		initialHeading = true,
 		topActions,
 		footer,
 		class: className,
 		contentClass
 	}: Props = $props();
 
-	let isSmHeadingVisible = $state(false);
-
 	const sidebarState = getSidebarState();
+	let isSmHeadingVisible = $state(false);
 
 	function onscroll(e: Event) {
 		const targetEl = e.currentTarget as HTMLElement;
@@ -56,15 +51,14 @@
 		className
 	)}
 >
-	<header class="px-2 pt-2 md:px-4 md:pt-4">
+	<header class="py-2 md:py-4 px-2 md:px-4">
 		<div
 			class={tm(
-				'flex items-center justify-between gap-x-2',
-				isSmHeadingVisible ? 'pb-1 border-b' : '',
-				!sidebar && !isSmHeadingVisible && topActions != null ? 'justify-end' : ''
+				'flex items-center gap-x-2',
+				sidebarState.isOpen && topActions ? 'justify-end' : 'justify-between'
 			)}
 		>
-			{#if sidebar}
+			{#if !sidebarState.isOpen}
 				<Button
 					theme="secondary"
 					variant="icon"
@@ -88,38 +82,17 @@
 				</Button>
 			{/if}
 
-			{#if isBase || isSmHeadingVisible}
-				<h1
-					transition:fly={{ y: -8, duration: ANIMATION_DURATION }}
-					class={tm(
-						'grow text-lg font-semibold',
-						isBase && !isSmHeadingVisible ? 'block lg:hidden' : ''
-					)}
-				>
-					{title}
-				</h1>
-			{:else if breadcrumbs}
-				{@render breadcrumbs()}
+			{#if isSmHeadingVisible}
+				{@render heading(false)}
+			{:else}
+				<div class="grow"></div>
 			{/if}
 
 			{@render topActions?.()}
 		</div>
 
-		{#if !isSmHeadingVisible}
-			<div
-				transition:fly={{ y: 8, duration: ANIMATION_DURATION }}
-				class={tm('w-full flex items-center gap-x-2 pt-2 lg:pt-4', isBase && 'hidden lg:flex')}
-			>
-				{#if actionsRow}
-					{@render actionsRow()}
-				{:else}
-					{#if icon}
-						{@const Icon = PAGE_ICONS[icon.toLowerCase()]}
-						<Icon class="shrink-0 size-6" />
-					{/if}
-					<h1 class="grow text-2xl font-semibold">{title}</h1>
-				{/if}
-			</div>
+		{#if initialHeading && !isSmHeadingVisible}
+			{@render heading(true)}
 		{/if}
 	</header>
 
@@ -135,3 +108,16 @@
 
 	{@render footer?.()}
 </main>
+
+{#snippet heading(isBig: boolean)}
+	<div
+		transition:fly={{ y: 8, duration: ANIMATION_DURATION }}
+		class={tm('w-full flex items-center gap-x-2', isBig ? 'pt-2 lg:pt-4' : '')}
+	>
+		{#if icon}
+			{@const Icon = PAGE_ICONS[icon.toLowerCase()]}
+			<Icon class={tm('shrink-0', isBig ? 'size-6' : 'size-4')} />
+		{/if}
+		<h1 class={tm('grow font-semibold', isBig ? 'text-2xl' : 'text-lg')}>{title}</h1>
+	</div>
+{/snippet}
