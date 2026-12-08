@@ -5,7 +5,7 @@
 		slots: {
 			root: 'relative inline-flex shrink-0 items-center justify-center',
 			box: [
-				'pointer-events-none flex size-full items-center justify-center rounded-md border-2 border-secondary bg-input/30 transition-colors',
+				'pointer-events-none flex size-full items-center justify-center rounded-md border-2 border-muted-foreground bg-input/30 transition-colors',
 				'peer-checked:border-primary peer-checked:bg-primary',
 				'peer-indeterminate:border-primary peer-indeterminate:bg-primary',
 				'peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2',

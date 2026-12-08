@@ -63,7 +63,7 @@ export const Attachment = Node.create<AttachmentOptions>({
 			const icon = document.createElement('span');
 			mount(FILE_ICONS[getIconKey(node.attrs.filename)], {
 				target: icon,
-				props: { size: 26, strokeWidth: 1.5, color: 'currentColor' }
+				props: { size: 20, strokeWidth: 1.5, color: 'currentColor' }
 			});
 
 			const infos = document.createElement('div');
