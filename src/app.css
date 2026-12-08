@@ -7,6 +7,8 @@
 @tailwind utilities;
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant mouse (@media (hover: hover) and (pointer: fine));
+
 /* Scrollbar */
 * {
 	scrollbar-width: thin;
@@ -207,7 +209,7 @@ input[type='number'] {
 	@apply max-w-3xl mx-auto outline-none caret-primary;
 
 	.ProseMirror {
-		@apply relative w-full pl-16 text-secondary-foreground text-base outline-none;
+		@apply relative w-full px-2 mouse:@xl:px-16 text-secondary-foreground text-base outline-none;
 
 		.is-empty::before {
 			content: attr(data-placeholder);
@@ -269,7 +271,7 @@ input[type='number'] {
 		}
 
 		pre {
-			@apply py-1.5 px-2.5 my-3 mx-0 bg-secondary rounded-md font-mono text-base overflow-x-auto;
+			@apply py-1.5 px-2.5 my-3 mx-0 bg-secondary/50 rounded-md font-mono text-base overflow-x-auto;
 
 			code {
 				@apply bg-none p-0 text-inherit;
@@ -278,7 +280,12 @@ input[type='number'] {
 
 		.img-wrapper,
 		.attachment {
-			@apply w-full my-2 rounded-lg;
+			@apply w-full my-3 rounded-lg;
+
+			&.ProseMirror-selectednode::after {
+				content: '';
+				@apply absolute -inset-1 rounded-md bg-primary/5 pointer-events-none;
+			}
 
 			&:hover {
 				> .actions {
@@ -304,14 +311,10 @@ input[type='number'] {
 		}
 
 		.img-wrapper {
-			@apply relative inline-block;
+			@apply relative;
 
-			&.ProseMirror-selectednode::after {
-				content: '';
-				@apply absolute inset-0 rounded-lg bg-primary/20 pointer-events-none;
-			}
 			> img {
-				@apply w-full h-full rounded-lg;
+				@apply w-full h-full rounded-md;
 			}
 
 			> .actions {
@@ -320,11 +323,8 @@ input[type='number'] {
 		}
 
 		.attachment {
-			@apply flex items-center gap-x-1 lg:gap-x-1.5 py-1.5 px-2 bg-secondary/70;
+			@apply relative flex items-center gap-x-1 lg:gap-x-1.5;
 
-			&.ProseMirror-selectednode {
-				@apply bg-primary/20;
-			}
 			> .infos {
 				@apply grow flex gap-2 items-center;
 
@@ -341,7 +341,7 @@ input[type='number'] {
 }
 
 .drag-handle {
-	@apply pointer-events-none z-20 flex items-center gap-0.5 opacity-0 transition-opacity duration-100;
+	@apply hidden z-20 mouse:@xl:flex items-center gap-0.5 pointer-events-none opacity-0 transition-opacity duration-100;
 
 	&[data-active='true'] {
 		@apply pointer-events-auto opacity-100;
