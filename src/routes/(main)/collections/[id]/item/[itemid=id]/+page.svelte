@@ -5,12 +5,11 @@
 	import Trash from '@lucide/svelte/icons/trash';
 	import {
 		AdaptiveWrapper,
-		Breadcrumb,
-		BreadcrumbItem,
 		Button,
 		buttonVariants,
 		Checkbox,
-		HSeparator
+		HSeparator,
+		TextareaAutosize
 	} from '$lib/components/base/index.js';
 	import { getItemState } from '$lib/components/item/index.js';
 	import { getDeleteModalState, ModalState } from '$lib/states/index.js';
@@ -24,21 +23,19 @@
 	} from '$lib/constant/index.js';
 	import type { RouterInputs } from '$lib/trpc/router.js';
 	import debounce from 'debounce';
-	import { getContext } from 'svelte';
-	import { getPropertyRefValue, tm } from '$lib/utils/index.js';
+	import { getContext, untrack } from 'svelte';
+	import { getPropertyRefValue } from '$lib/utils/index.js';
 	import type { PropertyRef } from '@prisma/client';
 	import { getViewState } from '$lib/components/view/index.js';
-	import { getCollectionState, getCollectionView } from '$lib/components/collection/index.js';
-	import { autosizeTextarea } from '$lib/actions/index.js';
+	import { getCollectionState } from '$lib/components/collection/index.js';
 
 	let { data } = $props();
 
-	let isReady = $state(false);
 	const collectionState = getCollectionState();
 	const viewState = getViewState();
 	const propertyState = getPropertyState();
 	const itemState = getItemState();
-	const item = $derived(itemState.getItem(data.iid)!);
+	const item = $derived(itemState.getItem(data.itemId) ?? data.item);
 	const collection = $derived(collectionState.getCollection(item.collectionId)!);
 	const view = $derived(viewState.getViewByShortId(viewState.viewShortId)!);
 
@@ -107,16 +104,8 @@
 	}
 
 	$effect(() => {
-		if (!data.insidePanel) {
-			isReady = true;
-			return;
-		}
-
-		const timer = setTimeout(() => {
-			isReady = true;
-		}, 100);
-
-		return () => clearTimeout(timer);
+		const loaded = data.item;
+		untrack(() => itemState.ensure(loaded));
 	});
 </script>
 

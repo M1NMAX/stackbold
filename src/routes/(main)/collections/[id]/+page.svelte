@@ -9,8 +9,6 @@
 	import type { RouterInputs } from '$lib/trpc/router';
 	import { tm, noCheck, uploadFileToUrl, extractFilenameFromUrl } from '$lib/utils/index.js';
 	import {
-		Breadcrumb,
-		BreadcrumbItem,
 		Button,
 		ExpandableSearchInput,
 		IconPicker,
@@ -109,7 +107,6 @@
 		const base = toEditorContent(collection.content) ?? DEFAULT_EDITOR_CONTENT;
 		const content = base.content ?? [];
 
-		//check if doc include item
 		// const already = JSON.stringify(content).includes(`"itemId":"${id}"`);
 		return { ...base, content: [...content, { type: ITEM_NODE_NAME, attrs: { id } }] };
 	}
@@ -212,7 +209,7 @@
 
 		const result = await preloadData(url);
 		if (result.type === 'loaded' && result.status === 200) {
-			pushState(url, { iid: result.data.iid, insidePanel: true });
+			pushState(url, { itemId: result.data.itemId, item: result.data.item, insidePanel: true });
 			panelContentType = 'item';
 			if (!panelState.isOpen) panelState.open();
 		} else {
@@ -304,6 +301,7 @@
 </script>
 
 <PageContainer
+	initialHeading={false}
 	icon={collection.icon}
 	title={collection ? collection.name : ''}
 	class={tm(panelState.isOpen && 'w-0 md:w-1/2')}
@@ -348,6 +346,7 @@
 	{#if renameCollectionError}
 		<span class="text-primary"> {renameCollectionError}</span>
 	{/if}
+
 	{#if !collection.itemsOnly}
 		{#key collection.id}
 			<Editor
@@ -357,7 +356,7 @@
 				onDownloadFile={handleDownloadAttachment}
 				onDeleteFile={handleDeleteAttachment}
 				createItem={handleEditorCreateItem}
-				onClickItem={clickItem}
+				onClickItem={(id) => clickItem(id)}
 			/>
 		{/key}
 	{:else}
@@ -438,7 +437,7 @@
 		panelState.isOpen ? 'w-full md:w-2/6 ml-1.5' : 'w-0'
 	)}
 >
-	{#if panelContentType === 'item' && page.state.iid}
+	{#if panelContentType === 'item' && page.state.itemId}
 		<ItemPage data={noCheck(page.state)} />
 	{:else if panelContentType === 'structure' && page.state.cid}
 		<StructurePage data={noCheck(page.state)} />

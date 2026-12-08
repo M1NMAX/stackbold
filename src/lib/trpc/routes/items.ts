@@ -76,9 +76,7 @@ export const items = createTRPCRouter({
 		.input(z.array(z.string()))
 		.query(async ({ input }) => await batchItems(input)),
 
-	load: protectedProcedure
-		.input(z.string())
-		.query(({ input }) => prisma.item.findUnique({ where: { id: input } })),
+	load: protectedProcedure.input(z.string()).query(async ({ input }) => await loadItem(input)),
 
 	create: protectedProcedure
 		.input(itemCreateSchema)
@@ -208,6 +206,12 @@ async function listItems(args: z.infer<typeof itemListSchema>) {
 	}
 
 	return sortItems(updItems, view.sorts, properties);
+}
+
+async function loadItem(id: string) {
+	const item = await prisma.item.findUnique({ where: { id } });
+
+	return item;
 }
 
 async function batchItems(ids: string[]) {

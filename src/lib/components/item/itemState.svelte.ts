@@ -144,6 +144,10 @@ export class ItemState {
 		this.#scheduleFlush();
 	}
 
+	ensure(item: Item) {
+		if (!this.#loaded.has(item.id)) this.#hydrate(item);
+	}
+
 	revalidateTrashed(ids: Iterable<string>) {
 		for (const id of ids) {
 			if (this.#cache.get(id)?.deletedAt) this.requestItem(id, { force: true });

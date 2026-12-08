@@ -17,7 +17,7 @@
 
 	const panelState = setContext(COLLECTION_PAGE_PANEL_CTX_KEY, new ModalState());
 
-	$effect(() => {
+	$effect.pre(() => {
 		const cid = data.cid;
 
 		untrack(() => {
