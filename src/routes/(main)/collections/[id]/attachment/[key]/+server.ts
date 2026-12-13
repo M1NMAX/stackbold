@@ -10,6 +10,6 @@ export const GET: RequestHandler = async (event) => {
 	if (user.registered2FA && !session.twoFactorVerified) redirect(302, '/2fa');
 
 	const { id, key } = event.params;
-	const { url } = await getDownloadAttachmentUrl(user.id, { collectionId: id, key });
+	const { url } = await getDownloadAttachmentUrl({ collectionId: id, key }, user.id);
 	return redirect(302, url);
 };

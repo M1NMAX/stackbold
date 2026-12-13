@@ -83,53 +83,31 @@ const orphanAttachmentSchema = z.object({
 });
 
 export const collections = createTRPCRouter({
-	list: protectedProcedure.query(async ({ ctx: { userId } }) => {
-		return await prisma.collection.findMany({
-			where: { ownerId: userId },
-			include: { views: { select: { shortId: true } }, _count: { select: { items: true } } },
-			orderBy: { name: 'asc' }
-		});
-	}),
-
-	recent: protectedProcedure.query(async ({ ctx: { userId } }) => {
-		return await prisma.collection.findMany({
-			where: { ownerId: userId },
-			include: { views: { select: { shortId: true } }, _count: { select: { items: true } } },
-			orderBy: { accessedAt: 'desc' },
-			take: 10
-		});
-	}),
-
+	recent: protectedProcedure.query(async ({ ctx }) => await recentCollections(ctx.userId)),
+	list: protectedProcedure.query(async ({ ctx }) => await listCollections(ctx.userId)),
 	search: protectedProcedure
 		.input(z.string())
-		.query(async ({ input, ctx: { userId } }) => await searchCollections(userId, input)),
+		.query(async ({ input, ctx }) => await searchCollections(input, ctx.userId)),
 
-	load: protectedProcedure.input(z.string()).query(async ({ input }) => {
-		return await prisma.collection.update({
-			where: { id: input },
-			data: { accessedAt: new Date() },
-			include: { views: { orderBy: [{ order: 'asc' }, { shortId: 'asc' }] } }
-		});
-	}),
+	load: protectedProcedure
+		.input(z.string())
+		.query(async ({ input, ctx }) => await loadCollection(input, ctx.userId)),
 
 	create: protectedProcedure
 		.input(collectionCreateSchema)
-		.mutation(async ({ input, ctx: { userId } }) => await createCollection(input, userId)),
+		.mutation(async ({ input, ctx }) => await createCollection(input, ctx.userId)),
 
 	duplicate: protectedProcedure
 		.input(z.string())
-		.mutation(async ({ input, ctx: { userId } }) => await duplicateCollection(input, userId)),
+		.mutation(async ({ input, ctx }) => await duplicateCollection(input, ctx.userId)),
 
 	update: protectedProcedure
 		.input(collectionUpdateSchema)
-		.mutation(
-			async ({ input: { id, ...rest } }) =>
-				await prisma.collection.update({ where: { id }, data: { ...rest } })
-		),
+		.mutation(async ({ input, ctx }) => await updateCollection(input, ctx.userId)),
 
 	saveContent: protectedProcedure
 		.input(collectionSaveContentSchema)
-		.mutation(async ({ input }) => await saveContent(input)),
+		.mutation(async ({ input, ctx }) => await saveContent(input, ctx.userId)),
 
 	delete: protectedProcedure
 		.input(z.string())
@@ -137,22 +115,54 @@ export const collections = createTRPCRouter({
 
 	attachmentUploadUrl: protectedProcedure
 		.input(attachmentUploadUrlSchema)
-		.mutation(async ({ input, ctx }) => attachmentUploadUrl(ctx.userId, input)),
+		.mutation(async ({ input, ctx }) => attachmentUploadUrl(input, ctx.userId)),
 
 	confirmAttachment: protectedProcedure
 		.input(attachmentConfirmSchema)
-		.mutation(async ({ input, ctx }) => confirmAttachment(ctx.userId, input)),
+		.mutation(async ({ input, ctx }) => confirmAttachment(input, ctx.userId)),
 
 	downloadAttachment: protectedProcedure
 		.input(downloadAttachmentSchema)
-		.mutation(async ({ input, ctx }) => getDownloadAttachmentUrl(ctx.userId, input)),
+		.mutation(async ({ input, ctx }) => getDownloadAttachmentUrl(input, ctx.userId)),
 
 	orphanAttachment: protectedProcedure
 		.input(orphanAttachmentSchema)
-		.mutation(async ({ input, ctx }) => orphanAttachment(ctx.userId, input))
+		.mutation(async ({ input, ctx }) => orphanAttachment(input, ctx.userId))
 });
 
-async function searchCollections(userId: string, searchTerm: string) {
+async function recentCollections(userId: string) {
+	return await prisma.collection.findMany({
+		where: { ownerId: userId },
+		include: { views: { select: { shortId: true } }, _count: { select: { items: true } } },
+		orderBy: { accessedAt: 'desc' },
+		take: 10
+	});
+}
+
+async function listCollections(userId: string) {
+	return await prisma.collection.findMany({
+		where: { ownerId: userId },
+		include: { views: { select: { shortId: true } }, _count: { select: { items: true } } },
+		orderBy: { name: 'asc' }
+	});
+}
+
+async function loadCollection(id: string, userId: string) {
+	return await prisma.collection.update({
+		where: { id, ownerId: userId },
+		data: { accessedAt: new Date() },
+		include: { views: { orderBy: [{ order: 'asc' }, { shortId: 'asc' }] } }
+	});
+}
+
+async function updateCollection(args: z.infer<typeof collectionUpdateSchema>, userId: string) {
+	const { id, ...rest } = args;
+	await canAccessCollection(id, userId);
+
+	return await prisma.collection.update({ where: { id }, data: { ...rest } });
+}
+
+async function searchCollections(searchTerm: string, userId: string) {
 	const escaped = escapeRegex(searchTerm);
 
 	return await prisma.collection.findMany({
@@ -199,7 +209,7 @@ async function createCollection(args: z.infer<typeof collectionCreateSchema>, us
 	});
 }
 
-export async function duplicateCollection(id: string, ownerId: string) {
+export async function duplicateCollection(id: string, userId: string) {
 	const target = await prisma.collection.findUnique({
 		where: { id },
 		include: {
@@ -234,7 +244,7 @@ export async function duplicateCollection(id: string, ownerId: string) {
 		const collection = await tx.collection.create({
 			data: {
 				...rest,
-				ownerId,
+				ownerId: userId,
 				isTemplate: false,
 				content: DEFAULT_EDITOR_CONTENT,
 				name: target.isTemplate ? rest.name : `${rest.name} copy`,
@@ -343,8 +353,9 @@ function mapPropertyData(property: PropertyWithOptions) {
 	};
 }
 
-async function saveContent(args: z.infer<typeof collectionSaveContentSchema>) {
+async function saveContent(args: z.infer<typeof collectionSaveContentSchema>, userId: string) {
 	const { id, content } = args;
+	await canAccessCollection(id, userId);
 
 	const referencedKeys = extractAttachmentKeys(content);
 
@@ -394,8 +405,8 @@ async function deleteCollection(id: string, userId: string) {
 }
 
 async function attachmentUploadUrl(
-	userId: string,
-	args: z.infer<typeof attachmentUploadUrlSchema>
+	args: z.infer<typeof attachmentUploadUrlSchema>,
+	userId: string
 ) {
 	await canAccessCollection(args.collectionId, userId);
 
@@ -405,7 +416,7 @@ async function attachmentUploadUrl(
 	return await getFilePresignedUploadUrl(getAttachmentPath(args.collectionId, key));
 }
 
-async function confirmAttachment(userId: string, args: z.infer<typeof attachmentConfirmSchema>) {
+async function confirmAttachment(args: z.infer<typeof attachmentConfirmSchema>, userId: string) {
 	await canAccessCollection(args.collectionId, userId);
 
 	const attachment = await prisma.collectionAttachment.create({
@@ -416,8 +427,8 @@ async function confirmAttachment(userId: string, args: z.infer<typeof attachment
 }
 
 export async function getDownloadAttachmentUrl(
-	userId: string,
-	args: z.infer<typeof downloadAttachmentSchema>
+	args: z.infer<typeof downloadAttachmentSchema>,
+	userId: string
 ) {
 	await canAccessCollection(args.collectionId, userId);
 
@@ -433,7 +444,7 @@ export async function getDownloadAttachmentUrl(
 	return { filename: attachment.filename, url };
 }
 
-async function orphanAttachment(userId: string, args: z.infer<typeof orphanAttachmentSchema>) {
+async function orphanAttachment(args: z.infer<typeof orphanAttachmentSchema>, userId: string) {
 	await canAccessCollection(args.collectionId, userId);
 
 	await prisma.collectionAttachment.update({
