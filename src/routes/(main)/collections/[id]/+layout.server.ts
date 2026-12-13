@@ -18,10 +18,12 @@ export const load: LayoutServerLoad = async (event) => {
 
 	const [properties, items] = await Promise.all([
 		caller.properties.list(cid),
-		caller.items.list({
-			collectionId: cid,
-			viewShortId
-		})
+		!collection.itemsOnly
+			? Promise.resolve([])
+			: caller.items.list({
+					collectionId: cid,
+					viewShortId
+				})
 	]);
 
 	return {
