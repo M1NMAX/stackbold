@@ -73,12 +73,23 @@ export const MAX_FILE_SIZE = 20 * 1024 * 1024;
 export const MAX_VISIBLE_FILES = 3;
 export const MAX_FILE_NAME_OVERVIEW_LENGTH = 60;
 
-export const ALLOWED_IMAGES_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+export const ALLOWED_IMAGES_TYPES = [
+	'image/png',
+	'image/jpeg',
+	'image/gif',
+	'image/webp',
+	'image/svg+xml'
+];
+
 export const ALLOWED_ATTACHMENT_TYPES = [
 	'application/pdf',
 	'text/plain',
 	'application/zip',
-	'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+	'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+	'video/mp4',
+	'video/webm',
+	'video/quicktime',
+	'audio/mpeg'
 ];
 
 export const DEFAULT_FEEDBACK_ERR_MESSAGE = 'Something went wrong :(, try again';

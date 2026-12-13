@@ -11,6 +11,8 @@
 		HSeparator
 	} from '$lib/components/base/index.js';
 	import {
+		ALLOWED_ATTACHMENT_TYPES,
+		ALLOWED_IMAGES_TYPES,
 		DEFAULT_STRING_DELIMITER,
 		FILE_ICONS,
 		MAX_FILE_NAME_OVERVIEW_LENGTH,
@@ -203,7 +205,14 @@
 			<HSeparator />
 		{/if}
 
-		<input bind:this={input} onchange={handleFileChange} type="file" name="file" class="hidden" />
+		<input
+			bind:this={input}
+			onchange={handleFileChange}
+			accept={[...ALLOWED_IMAGES_TYPES, ...ALLOWED_ATTACHMENT_TYPES].join(',')}
+			type="file"
+			name="file"
+			class="hidden"
+		/>
 		<Button
 			theme="ghost"
 			variant="menu"
