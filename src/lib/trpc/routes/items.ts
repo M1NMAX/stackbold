@@ -19,6 +19,7 @@ import {
 	getPropertyDefaultValue,
 	getPropertyOption,
 	getPropertyRef,
+	groupPropertiesWithoutRef,
 	hasRef,
 	isBidirectionalRelation,
 	isBundleValueInjectable
@@ -57,7 +58,6 @@ const itemUpdateSchema = itemCreateSchema
 
 const refUpdateSchema = z.object({
 	id: z.string(),
-	cid: z.string(),
 	ref: z.object({ id: z.string(), value: z.string() })
 });
 
@@ -70,17 +70,21 @@ const fileUploadSchema = z.object({
 export const items = createTRPCRouter({
 	dashboard: protectedProcedure.query(async ({ ctx }) => await listDashboardItem(ctx.userId)),
 
-	list: protectedProcedure.input(itemListSchema).query(async ({ input }) => await listItems(input)),
+	list: protectedProcedure
+		.input(itemListSchema)
+		.query(async ({ input, ctx }) => await listItems(input, ctx.userId)),
 
 	batch: protectedProcedure
 		.input(z.array(z.string()))
-		.query(async ({ input }) => await batchItems(input)),
+		.query(async ({ input, ctx }) => await batchItems(input, ctx.userId)),
 
-	load: protectedProcedure.input(z.string()).query(async ({ input }) => await loadItem(input)),
+	load: protectedProcedure
+		.input(z.string())
+		.query(async ({ input, ctx }) => await loadItem(input, ctx.userId)),
 
 	create: protectedProcedure
 		.input(itemCreateSchema)
-		.mutation(async ({ input }) => await createItem(input)),
+		.mutation(async ({ input, ctx }) => await createItem(input, ctx.userId)),
 
 	duplicate: protectedProcedure
 		.input(z.string())
@@ -88,14 +92,11 @@ export const items = createTRPCRouter({
 
 	update: protectedProcedure
 		.input(itemUpdateSchema)
-		.mutation(
-			async ({ input: { id, ...rest } }) =>
-				await prisma.item.update({ where: { id }, data: { ...rest } })
-		),
+		.mutation(async ({ input, ctx }) => await updateItem(input, ctx.userId)),
 
 	updateRef: protectedProcedure
 		.input(refUpdateSchema)
-		.mutation(async ({ input }) => await updateRef(input)),
+		.mutation(async ({ input, ctx }) => await updateRef(input, ctx.userId)),
 
 	delete: protectedProcedure
 		.input(z.string())
@@ -109,40 +110,28 @@ export const items = createTRPCRouter({
 		.input(z.string())
 		.mutation(async ({ input, ctx }) => await purgeItem(input, ctx.userId)),
 
-	fileUploadUrl: protectedProcedure.input(fileUploadSchema).mutation(async ({ input }) => {
-		const [property, item] = await getFilePropertyAndItem(input.pid, input.id);
+	fileUploadUrl: protectedProcedure
+		.input(fileUploadSchema)
+		.mutation(async ({ input, ctx }) => await getFileUploadUrl(input, ctx.userId)),
 
-		const ref = getPropertyRefValue(item.properties, input.pid);
-		let generateName = input.filename;
+	fileDownloadUrl: protectedProcedure
+		.input(fileUploadSchema)
+		.mutation(async ({ input, ctx }) => await getFileDownloadUrl(input, ctx.userId)),
 
-		if (ref) {
-			generateName = incrementFileName(generateName, ref.split(DEFAULT_STRING_DELIMITER));
-		}
-
-		return await getFilePresignedUploadUrl(
-			getFilePath(property.collectionId, input.id, input.pid, generateName)
-		);
-	}),
-
-	fileDownloadUrl: protectedProcedure.input(fileUploadSchema).mutation(async ({ input }) => {
-		const [property, item] = await getFilePropertyAndItem(input.pid, input.id);
-
-		const ref = getPropertyRefValue(item.properties, input.pid);
-
-		if (!ref.split(DEFAULT_STRING_DELIMITER).includes(input.filename))
-			throw new TRPCError({ code: 'BAD_REQUEST' });
-
-		return await getFilePresignedDownloadUrl(
-			getFilePath(property.collectionId, input.id, input.pid, input.filename)
-		);
-	}),
-
-	deleteFile: protectedProcedure.input(fileUploadSchema).mutation(async ({ input }) => {
-		const [property, _] = await getFilePropertyAndItem(input.pid, input.id);
-
-		return deleteFile(getFilePath(property.collectionId, input.id, input.pid, input.filename));
-	})
+	deleteFile: protectedProcedure
+		.input(fileUploadSchema)
+		.mutation(async ({ input, ctx }) => await deletePropertyFileRef(input, ctx.userId))
 });
+
+export async function purgeItens() {
+	const orphanItens = await prisma.item.findMany({
+		where: { deletedAt: { lte: getCutOffDate(ONE_DAY_MS) } }
+	});
+
+	for (const item of orphanItens) {
+		await purgeItemObjsAndData(item);
+	}
+}
 
 async function canAccessItem(id: string, userId: string) {
 	const item = await prisma.item.findUnique({ where: { id }, include: { collection: true } });
@@ -153,73 +142,236 @@ async function canAccessItem(id: string, userId: string) {
 	return item;
 }
 
-async function listItems(args: z.infer<typeof itemListSchema>) {
+async function listDashboardItem(userId: string) {
+	return await prisma.item.findMany({
+		where: { collection: { ownerId: userId } },
+		include: { collection: { select: { id: true, name: true, icon: true } } },
+		orderBy: { updatedAt: 'desc' },
+		take: 10
+	});
+}
+
+async function listItems(args: z.infer<typeof itemListSchema>, userId: string) {
 	const { collectionId, viewShortId } = args;
 
-	const view = await prisma.view.findFirstOrThrow({
-		where: { collectionId, shortId: viewShortId }
+	const view = await prisma.view.findUnique({
+		where: { collectionId_shortId: { collectionId, shortId: viewShortId } }
 	});
 
-	const sortIds = view.sorts.filter((s) => s.field !== NAME_FIELD).map((s) => s.field);
+	if (!view) return [];
 
-	const [items, properties] = await Promise.all([
-		prisma.item.findMany({
-			where: {
-				collectionId,
-				deletedAt: null,
-				...(view.filters.length > 0 && {
-					AND: view.filters.map((filter) => ({
-						properties: {
-							some: {
-								id: filter.id,
-								OR: filter.values.map((value) => ({
-									value: { contains: value }
-								}))
-							}
+	const items = await prisma.item.findMany({
+		where: {
+			collectionId,
+			deletedAt: null,
+			collection: { ownerId: userId },
+			...(view.filters.length > 0 && {
+				AND: view.filters.map((filter) => ({
+					properties: {
+						some: {
+							id: filter.id,
+							OR: filter.values.map((value) => ({
+								value: { contains: value }
+							}))
 						}
-					}))
-				})
+					}
+				}))
+			})
+		}
+	});
+
+	return await hydrateProperiesRefs(items, view.sorts);
+}
+
+async function batchItems(ids: string[], userId: string) {
+	let items = await prisma.item.findMany({
+		where: { id: { in: ids }, collection: { ownerId: userId } }
+	});
+	return await hydrateProperiesRefs(items);
+}
+
+async function loadItem(id: string, userId: string) {
+	const item = await prisma.item.findUnique({
+		where: { id, collection: { ownerId: userId } }
+	});
+	if (!item) return null;
+
+	const [updatedItem] = await hydrateProperiesRefs([item]);
+	return updatedItem;
+}
+
+async function createItem(args: z.infer<typeof itemCreateSchema>, userId: string) {
+	const properties = await prisma.property.findMany({
+		where: { collectionId: args.collectionId, collection: { ownerId: userId } },
+		orderBy: { order: 'asc' }
+	});
+
+	const refs = properties
+		.filter((property) => hasRef(property.type))
+		.map((property) => ({
+			id: property.id,
+			value: getPropertyDefaultValue(property)
+		}));
+
+	const item = await prisma.item.create({ data: { ...args, properties: refs, deletedAt: null } });
+
+	return hydratePropertiesRefsAfterCreate(item, properties);
+}
+
+async function duplicateItem(id: string, userId: string) {
+	const target = await canAccessItem(id, userId);
+	const properties = await prisma.property.findMany({
+		where: { collectionId: target.collectionId }
+	});
+
+	const { id: _1, createdAt: _2, updatedAt: _3, collection: _4, ...rest } = target;
+
+	const item = await prisma.item.create({
+		data: {
+			...rest,
+			name: rest.name + ' copy'
+		}
+	});
+
+	return hydratePropertiesRefsAfterCreate(item, properties);
+}
+
+async function updateItem(args: z.infer<typeof itemUpdateSchema>, userId: string) {
+	const { id, ...rest } = args;
+	await canAccessItem(id, userId);
+
+	const item = await prisma.item.update({ where: { id }, data: { ...rest } });
+	const [updatedItem] = await hydrateProperiesRefs([item]);
+	return updatedItem;
+}
+
+async function updateRef(args: z.infer<typeof refUpdateSchema>, userId: string) {
+	await canAccessItem(args.id, userId);
+
+	const targetProperty = await prisma.property.findUnique({ where: { id: args.ref.id } });
+	if (!targetProperty) throw new TRPCError({ code: 'BAD_REQUEST' });
+
+	if (isBidirectionalRelation(targetProperty)) {
+		await updBidirectionalRelationRef(targetProperty, args.id, args.ref.value);
+	}
+
+	const item = await prisma.item.update({
+		where: { id: args.id },
+		data: {
+			properties: {
+				updateMany: { where: { id: args.ref.id }, data: { value: args.ref.value } }
 			}
-		}),
-		prisma.property.findMany({
-			where: {
-				collectionId,
-				OR: [{ type: { in: PROPERTIES_WITHOUT_REF } }, { id: { in: sortIds } }]
-			},
-			include: { options: true }
-		})
+		}
+	});
+
+	const [updatedItem] = await hydrateProperiesRefs([item]);
+	return updatedItem;
+}
+
+async function deleteItem(id: string, userId: string) {
+	await canAccessItem(id, userId);
+
+	await prisma.item.update({ where: { id }, data: { deletedAt: new Date() } });
+}
+
+async function restoreItem(id: string, userId: string) {
+	await canAccessItem(id, userId);
+
+	return await prisma.item.update({ where: { id }, data: { deletedAt: null } });
+}
+
+async function purgeItem(id: string, userId: string) {
+	const item = await canAccessItem(id, userId);
+
+	await purgeItemObjsAndData(item);
+}
+
+async function getFileUploadUrl(args: z.infer<typeof fileUploadSchema>, userId: string) {
+	const { id, pid, filename } = args;
+
+	const [item, property] = await validatePropertyFileRefMutation(id, pid, userId);
+
+	const ref = getPropertyRefValue(item.properties, pid);
+	let generateName = filename;
+
+	if (ref) {
+		generateName = incrementFileName(generateName, ref.split(DEFAULT_STRING_DELIMITER));
+	}
+
+	return await getFilePresignedUploadUrl(getFilePath(property.collectionId, id, pid, generateName));
+}
+
+async function getFileDownloadUrl(args: z.infer<typeof fileUploadSchema>, userId: string) {
+	const { id, pid, filename } = args;
+
+	const [item, property] = await validatePropertyFileRefMutation(id, pid, userId);
+
+	const ref = getPropertyRefValue(item.properties, pid);
+
+	if (!ref.split(DEFAULT_STRING_DELIMITER).includes(filename))
+		throw new TRPCError({ code: 'BAD_REQUEST' });
+
+	return await getFilePresignedDownloadUrl(getFilePath(property.collectionId, id, pid, filename));
+}
+
+async function deletePropertyFileRef(args: z.infer<typeof fileUploadSchema>, userId: string) {
+	const { id, pid, filename } = args;
+
+	const [_, property] = await validatePropertyFileRefMutation(id, pid, userId);
+
+	return deleteFile(getFilePath(property.collectionId, id, pid, filename));
+}
+
+async function hydrateProperiesRefs(items: Item[], sorts: Sort[] = []) {
+	if (items.length === 0) return items;
+
+	const sortIds = sorts.filter((s) => s.field !== NAME_FIELD).map((s) => s.field);
+
+	const properties = await prisma.property.findMany({
+		where: {
+			collectionId: items[0].collectionId,
+			OR: [{ type: { in: PROPERTIES_WITHOUT_REF } }, { id: { in: sortIds } }]
+		},
+		include: { options: true }
+	});
+
+	const propertiesByType = groupPropertiesWithoutRef(properties);
+
+	for (const property of propertiesByType[PropertyType.CREATED]) {
+		items = items.map((item) => hydrateCreatedPropertyRef(item, property.id));
+	}
+
+	if (propertiesByType[PropertyType.BUNDLE].length > 0) {
+		items = await hydrateBundlePropertiesRefs(items, propertiesByType[PropertyType.BUNDLE]);
+	}
+
+	return sortItems(items, sorts, properties);
+}
+
+async function hydratePropertiesRefsAfterCreate(item: Item, properties: Property[]) {
+	const bidirectionalProperties = properties.filter(
+		(property) => isBidirectionalRelation(property) && property.defaultValue != null
+	);
+
+	const propertiesByType = groupPropertiesWithoutRef(properties);
+
+	for (const property of propertiesByType[PropertyType.CREATED]) {
+		item = hydrateCreatedPropertyRef(item, property.id);
+	}
+
+	const [_, [updatedItem]] = await Promise.all([
+		bidirectionalProperties.length > 0
+			? addCreatedItemToBidirectionalRefs(bidirectionalProperties, item.id)
+			: Promise.resolve(),
+		propertiesByType[PropertyType.BUNDLE].length > 0
+			? hydrateBundlePropertiesRefs([item], propertiesByType[PropertyType.BUNDLE])
+			: Promise.resolve([item])
 	]);
 
-	if (properties.length === 0) return sortItems(items, view.sorts, properties);
-
-	const createdProperties = properties.filter((prop) => prop.type === PropertyType.CREATED);
-	const bundleProperties = properties.filter((prop) => isBundleValueInjectable(prop));
-
-	let updItems = [...items];
-
-	for (const property of createdProperties) {
-		updItems = updItems.map((item) => injectCreatedRef(item, property.id));
-	}
-
-	if (bundleProperties.length > 0) {
-		updItems = await injectBundleRefsItems(updItems, bundleProperties);
-	}
-
-	return sortItems(updItems, view.sorts, properties);
+	return updatedItem;
 }
 
-async function loadItem(id: string) {
-	const item = await prisma.item.findUnique({ where: { id } });
-
-	return item;
-}
-
-async function batchItems(ids: string[]) {
-	// TODO: add property values injection
-	return await prisma.item.findMany({ where: { id: { in: ids } } });
-}
-
-async function injectBundleRefsItems(items: Item[], properties: Property[]) {
+async function hydrateBundlePropertiesRefs(items: Item[], properties: Property[]) {
 	const extPropertyIds = properties.map((prop) => prop.extTargetProperty!);
 	const extProperties = await prisma.property.findMany({ where: { id: { in: extPropertyIds } } });
 
@@ -259,10 +411,6 @@ async function injectBundleRefsItems(items: Item[], properties: Property[]) {
 		itemRefs.forEach(({ item, ids }) => {
 			const key = item.id;
 
-			if (!updates.has(key)) {
-				updates.set(key, item);
-			}
-
 			const ref = { id: property.id, value: '' };
 
 			if (ids.length !== 0 && property.calculate) {
@@ -270,11 +418,11 @@ async function injectBundleRefsItems(items: Item[], properties: Property[]) {
 				ref.value = aggregatePropertyValue(property.calculate, extProperty, extItems);
 			}
 
-			updates.set(key, addRef(updates.get(key)!, ref));
+			updates.set(key, addRef(updates.get(key) ?? item, ref));
 		});
 	}
 
-	return Array.from(updates.values());
+	return items.map((item) => updates.get(item.id) ?? item);
 }
 
 function sortItems(items: Item[], sorts: Sort[], properties: PropertyWithOptions[]) {
@@ -305,50 +453,6 @@ function sortItems(items: Item[], sorts: Sort[], properties: PropertyWithOptions
 
 		return 0;
 	});
-}
-
-async function listDashboardItem(userId: string) {
-	return await prisma.item.findMany({
-		where: { collection: { ownerId: userId } },
-		include: { collection: { select: { id: true, name: true, icon: true } } },
-		orderBy: { updatedAt: 'desc' },
-		take: 10
-	});
-}
-
-async function createItem(args: z.infer<typeof itemCreateSchema>) {
-	const properties = await prisma.property.findMany({
-		where: { collectionId: args.collectionId },
-		orderBy: { order: 'asc' }
-	});
-
-	const refs = properties
-		.filter((property) => hasRef(property.type))
-		.map((property) => ({
-			id: property.id,
-			value: getPropertyDefaultValue(property)
-		}));
-
-	const createdProperties = properties.filter((property) => property.type === PropertyType.CREATED);
-	const bundleProperties = properties.filter((property) => isBundleValueInjectable(property));
-	const bidirectionalProperties = properties.filter(
-		(property) => isBidirectionalRelation(property) && property.defaultValue != null
-	);
-
-	let item = await prisma.item.create({ data: { ...args, properties: refs } });
-
-	for (const property of createdProperties) {
-		item = injectCreatedRef(item, property.id);
-	}
-
-	const [_, updatedItem] = await Promise.all([
-		bidirectionalProperties.length > 0
-			? addCreatedItemToBidirectionalRefs(bidirectionalProperties, item.id)
-			: Promise.resolve(),
-		bundleProperties.length > 0 ? injectBundleRefs(item, bundleProperties) : Promise.resolve(item)
-	]);
-
-	return updatedItem;
 }
 
 async function addCreatedItemToBidirectionalRefs(properties: Property[], itemId: string) {
@@ -407,161 +511,6 @@ async function addCreatedItemToBidirectionalRefs(properties: Property[], itemId:
 	return await Promise.all(promises);
 }
 
-async function injectBundleRefs(item: Item, properties: Property[]) {
-	const extPropertyIds = properties.map((property) => property.extTargetProperty!);
-	const extProperties = await prisma.property.findMany({ where: { id: { in: extPropertyIds } } });
-
-	const extPropertiesMap = new Map<string, Property>();
-	for (const property of extProperties) {
-		extPropertiesMap.set(property.id, property);
-	}
-
-	const allReferencedIds = new Set<string>();
-	const processingData = properties.map((property) => {
-		const ref = getPropertyRef(item.properties, property.intTargetProperty!);
-		const ids = ref ? ref.value.split(DEFAULT_STRING_DELIMITER).filter(Boolean) : [];
-		ids.forEach((id) => allReferencedIds.add(id));
-		return { property, ids };
-	});
-
-	if (allReferencedIds.size === 0) return item;
-
-	const extItems = await prisma.item.findMany({
-		where: { id: { in: Array.from(allReferencedIds) } }
-	});
-
-	const extItemsMap = new Map<string, Item>();
-	for (const item of extItems) {
-		extItemsMap.set(item.id, item);
-	}
-
-	for (const { property, ids } of processingData) {
-		const extProperty = extPropertiesMap.get(property.extTargetProperty!);
-		if (!extProperty) continue;
-
-		if (ids.length === 0 || !property.calculate) {
-			item = addRef(item, { id: property.id, value: '' });
-			continue;
-		}
-
-		const extItems = ids.map((id) => extItemsMap.get(id)!).filter(Boolean);
-
-		const value = aggregatePropertyValue(property.calculate, extProperty, extItems);
-		item = addRef(item, { id: property.id, value: value.toString() });
-	}
-
-	return item;
-}
-
-async function duplicateItem(id: string, userId: string) {
-	const target = await canAccessItem(id, userId);
-	const properties = await prisma.property.findMany({
-		where: { collectionId: target.collectionId }
-	});
-
-	const { id: _1, createdAt: _2, updatedAt: _3, collection: _4, ...rest } = target;
-	const createdProperties = properties.filter((property) => property.type === PropertyType.CREATED);
-	const bundleProperties = properties.filter((property) => isBundleValueInjectable(property));
-	const bidirectionalProperties = properties.filter((property) =>
-		isBidirectionalRelation(property)
-	);
-
-	let item = await prisma.item.create({
-		data: {
-			...rest,
-			name: rest.name + ' copy'
-		}
-	});
-
-	for (const property of createdProperties) {
-		item = injectCreatedRef(item, property.id);
-	}
-
-	const [_b, updatedItem] = await Promise.all([
-		bidirectionalProperties.length > 0
-			? addCreatedItemToBidirectionalRefs(bidirectionalProperties, item.id)
-			: Promise.resolve(),
-		bundleProperties.length > 0 ? injectBundleRefs(item, bundleProperties) : Promise.resolve(item)
-	]);
-
-	return updatedItem;
-}
-
-async function deleteItem(id: string, userId: string) {
-	await canAccessItem(id, userId);
-
-	await prisma.item.update({ where: { id }, data: { deletedAt: new Date() } });
-}
-
-async function restoreItem(id: string, userId: string) {
-	await canAccessItem(id, userId);
-
-	return await prisma.item.update({ where: { id }, data: { deletedAt: null } });
-}
-
-async function purgeItem(id: string, userId: string) {
-	const item = await canAccessItem(id, userId);
-
-	await purgeItemObjsAndData(item);
-}
-
-async function purgeItemObjsAndData(item: Item) {
-	const path = `collections/collection-${item.collectionId}/item-${item.id}`;
-	const objs = await listObjects(path);
-	await removeObjects(objs);
-
-	await prisma.item.delete({ where: { id: item.id } });
-}
-
-export async function purgeItens() {
-	const orphanItens = await prisma.item.findMany({
-		where: { deletedAt: { lte: getCutOffDate(ONE_DAY_MS) } }
-	});
-
-	for (const item of orphanItens) {
-		await purgeItemObjsAndData(item);
-	}
-}
-
-async function updateRef(args: z.infer<typeof refUpdateSchema>) {
-	const [targetProperty, injectableProperties] = await Promise.all([
-		prisma.property.findUniqueOrThrow({ where: { id: args.ref.id } }),
-		prisma.property.findMany({
-			where: { collectionId: args.cid, type: { in: PROPERTIES_WITHOUT_REF } }
-		})
-	]);
-
-	if (isBidirectionalRelation(targetProperty)) {
-		await updBidirectionalRelationRef(targetProperty, args.id, args.ref.value);
-	}
-
-	let item = await prisma.item.update({
-		where: { id: args.id },
-		data: {
-			properties: {
-				updateMany: { where: { id: args.ref.id }, data: { value: args.ref.value } }
-			}
-		}
-	});
-
-	if (injectableProperties.length === 0) return item;
-
-	const createdProperties = injectableProperties.filter(
-		(property) => property.type === PropertyType.CREATED
-	);
-	const bundleProperties = injectableProperties.filter((property) =>
-		isBundleValueInjectable(property)
-	);
-
-	for (const property of createdProperties) {
-		item = injectCreatedRef(item, property.id);
-	}
-
-	if (bundleProperties.length === 0) return item;
-
-	return await injectBundleRefs(item, bundleProperties);
-}
-
 async function updBidirectionalRelationRef(property: Property, id: string, refValue: string) {
 	const storedItem = await prisma.item.findUniqueOrThrow({ where: { id: id } });
 	const ref = storedItem.properties.find((ref) => ref.id === property.id);
@@ -597,16 +546,23 @@ async function updBidirectionalRelationRef(property: Property, id: string, refVa
 	return await Promise.all(updatePromises.filter(Boolean));
 }
 
-async function getFilePropertyAndItem(pid: string, id: string) {
-	const [property, item] = await Promise.all([
-		prisma.property.findUnique({ where: { id: pid } }),
-		prisma.item.findUnique({ where: { id: id } })
+async function validatePropertyFileRefMutation(itemId: string, pid: string, userId: string) {
+	const [item, property] = await Promise.all([
+		canAccessItem(itemId, userId),
+		prisma.property.findUnique({ where: { id: pid, type: PropertyType.FILE } })
 	]);
 
-	if (!item || !property || property.type !== PropertyType.FILE)
-		throw new TRPCError({ code: 'BAD_REQUEST' });
+	if (!property) throw new TRPCError({ code: 'BAD_REQUEST' });
 
-	return [property, item] as const;
+	return [item, property] as const;
+}
+
+async function purgeItemObjsAndData(item: Item) {
+	const path = `collections/collection-${item.collectionId}/item-${item.id}`;
+	const objs = await listObjects(path);
+	await removeObjects(objs);
+
+	await prisma.item.delete({ where: { id: item.id } });
 }
 
 function getTargetIdsAndMode(storedValue: string, receivedValue: string) {
@@ -629,7 +585,7 @@ function getTargetIdsAndMode(storedValue: string, receivedValue: string) {
 	return { ids, isDeletion };
 }
 
-function injectCreatedRef(item: Item, pid: string) {
+function hydrateCreatedPropertyRef(item: Item, pid: string) {
 	return addRef(item, { id: pid, value: item.createdAt.toISOString() });
 }
 
@@ -639,4 +595,21 @@ function addRef(item: Item, ref: PropertyRef) {
 
 function getFilePath(cid: string, iid: string, pid: string, filename: string) {
 	return `collections/collection-${cid}/item-${iid}/property-${pid}/${filename}`;
+}
+
+function groupPropertiesWithoutRef(properties: Property[]) {
+	const result: Record<string, Property[]> = {
+		[PropertyType.BUNDLE]: [],
+		[PropertyType.CREATED]: []
+	};
+
+	for (const property of properties) {
+		if (isBundleValueInjectable(property)) {
+			result[PropertyType.BUNDLE].push(property);
+		} else if (property.type === PropertyType.CREATED) {
+			result[PropertyType.CREATED].push(property);
+		}
+	}
+
+	return result;
 }

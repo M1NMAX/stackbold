@@ -272,11 +272,7 @@ export class ItemState {
 		}
 
 		try {
-			const updated = await trpc().items.updateRef.mutate({
-				cid: target.collectionId,
-				id,
-				ref
-			});
+			const updated = await trpc().items.updateRef.mutate({ id, ref });
 			if (gen !== this.#generation) return;
 			this.#patch(id, { ...updated });
 			if (refresh) await this.refresh(this.viewShortId);
