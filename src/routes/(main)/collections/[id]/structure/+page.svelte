@@ -62,31 +62,12 @@
 	}
 </script>
 
-<PageContainer
-	icon="structure"
-	title="Structure"
-	sidebar={!data.insidePanel}
-	contentClass="px-0 md:px-0"
->
+<PageContainer title="Structure" contentClass="px-0 md:px-0">
 	{#snippet topActions()}
 		{#if data.insidePanel}
 			<Button theme="secondary" variant="icon" onclick={() => goBack()}>
 				<X />
 			</Button>
-		{/if}
-	{/snippet}
-
-	{#snippet breadcrumbs()}
-		{#if !data.insidePanel}
-			<Breadcrumb class="hidden lg:flex">
-				<BreadcrumbItem icon="collections" name="Collections" link="/collections" />
-				<BreadcrumbItem
-					icon={collection.icon}
-					name={collection.name}
-					link={`/collections/${collection.id}?view=${getCollectionView(collection)}`}
-				/>
-				<BreadcrumbItem icon="structure" name="Structure" last />
-			</Breadcrumb>
 		{/if}
 	{/snippet}
 
