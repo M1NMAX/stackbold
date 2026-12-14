@@ -24,7 +24,7 @@
 	import type { RouterInputs } from '$lib/trpc/router.js';
 	import debounce from 'debounce';
 	import { getContext, untrack } from 'svelte';
-	import { getPropertyRefValue } from '$lib/utils/index.js';
+	import { getPropertyRefValue, tm } from '$lib/utils/index.js';
 	import type { PropertyRef } from '@prisma/client';
 	import { getViewState } from '$lib/components/view/index.js';
 	import { getCollectionState } from '$lib/components/collection/index.js';
@@ -134,7 +134,12 @@
 			spellcheck={false}
 			maxlength={MAX_ITEM_NAME_LENGTH}
 			placeholder="Name"
-			class="py-0"
+			class={tm(
+				'py-0',
+				collection.isTaskModeEnabled &&
+					isDone &&
+					'text-muted-foreground line-through decoration-primary decoration-2'
+			)}
 			ghost
 			large
 		/>
