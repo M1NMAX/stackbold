@@ -70,7 +70,7 @@
 			{@const Icon = SORT_ICONS[joinOptionProperties(option, 1)]}
 			<Label for={optId} compact hoverEffect>
 				<Icon />
-				<span>{option.label} </span>
+				<span class="grow">{option.label} </span>
 				<RadioGroupItem id={optId} value={optValue} />
 			</Label>
 		{/each}

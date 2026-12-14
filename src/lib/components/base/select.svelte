@@ -348,7 +348,9 @@
 						</span>
 					{/if}
 
-					<Check class={tm('size-4 text-primary', !option.isSelected && 'text-transparent')} />
+					<Check
+						class={tm('stroke-3 size-4 text-primary', !option.isSelected && 'text-transparent')}
+					/>
 				</div>
 			{/each}
 		</div>

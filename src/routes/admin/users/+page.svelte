@@ -174,10 +174,7 @@
 					{#each Object.values(Role) as role (role)}
 						{@const id = `role-${role}`}
 						<Label for={id} compact hoverEffect>
-							<span>
-								{capitalizeFirstLetter(role)}
-							</span>
-
+							<span class="grow">{capitalizeFirstLetter(role)}</span>
 							<RadioGroupItem {id} value={role} />
 						</Label>
 					{/each}

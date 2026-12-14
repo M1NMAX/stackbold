@@ -94,7 +94,7 @@
 				{@const Icon = APP_ICONS[opt.icon.toLowerCase()]}
 				<Icon />
 			{/if}
-			<span class="text-nowrap text-ellipsis overflow-hidden">{opt.label} </span>
+			<span class="grow text-nowrap text-ellipsis overflow-hidden">{opt.label} </span>
 			<RadioGroupItem id={opt.id} value={opt.id} class={tm(inline && 'sr-only')} />
 		</Label>
 	{/each}

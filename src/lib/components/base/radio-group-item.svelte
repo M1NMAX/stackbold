@@ -1,44 +1,53 @@
 <script lang="ts">
-	import Circle from '@lucide/svelte/icons/circle';
+	import Check from '@lucide/svelte/icons/check';
 	import { getRadioGroupState } from '$lib/states/index.js';
 	import { tm } from '$lib/utils/index.js';
-
 	type Props = {
 		id: string;
 		value: string;
 		disabled?: boolean;
 		class?: string;
+		variant?: 'radio' | 'check';
 	};
 
-	let { id, value, disabled = false, class: className }: Props = $props();
+	let { id, value, disabled = false, class: className, variant = 'check' }: Props = $props();
 	const radioGroupState = getRadioGroupState();
 
+	const checked = $derived(radioGroupState.isChecked(value));
+	const isDisabled = $derived(radioGroupState.isDisabled() || disabled);
+
 	function handleClick() {
-		if (radioGroupState.isDisabled() || disabled) return;
+		if (isDisabled) return;
 		radioGroupState.setValue(value);
 	}
 </script>
 
 <button
 	{id}
-	disabled={radioGroupState.isDisabled() || disabled}
 	type="button"
 	role="radio"
-	aria-checked={radioGroupState.isChecked(value)}
+	aria-checked={checked}
+	disabled={isDisabled}
 	tabindex={radioGroupState.getTabIndex(value)}
 	class={tm(
-		'flex justify-center items-center size-4 aspect-square shrink-0 border-2 outline-none border-secondary rounded-full dark:bg-input/30',
-		'aria-invalid:aria-checked:border-primary aria-invalid:border-destructive focus-visible:border-ring focus-visible:ring-ring/50 ',
-		'aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 dark:aria-invalid:border-destructive/50  focus-visible:ring-3 aria-invalid:ring-3',
+		'inline-flex size-4 shrink-0 items-center justify-center rounded-full',
+		'outline-hidden focus-visible:ring-3 focus-visible:ring-ring/50',
 		'disabled:cursor-not-allowed disabled:opacity-50',
-		'[&>svg]:pointer-events-none [&>svg]:size-2 [&_svg]:shrink-0 text-foreground',
-		radioGroupState.isChecked(value) ? 'border-primary' : 'border-secondary',
+		variant === 'radio' && [
+			'border',
+			checked ? 'border-primary' : 'border-input',
+			'in-aria-invalid:border-destructive'
+		],
 		className
 	)}
 	onclick={handleClick}
-	data-state={radioGroupState.isChecked(value) ? 'checked' : 'unchecked'}
+	data-state={checked ? 'checked' : 'unchecked'}
 >
-	{#if radioGroupState.isChecked(value)}
-		<Circle class="fill-primary text-primary" />
+	{#if checked}
+		{#if variant === 'radio'}
+			<span class="size-2 rounded-full bg-primary"></span>
+		{:else}
+			<Check aria-hidden="true" class="pointer-events-none size-4 stroke-3 text-primary" />
+		{/if}
 	{/if}
 </button>
