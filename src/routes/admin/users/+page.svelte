@@ -26,7 +26,7 @@
 	} from '$lib/utils/index.js';
 	import { fullDateFormat, getToastState, ModalState } from '$lib/states/index.js';
 	import { SortMenu } from '$lib/components/view/index.js';
-	import { DEFAULT_SORT_OPTIONS, PAGE_ICONS } from '$lib/constant/index.js';
+	import { DEFAULT_SORT_OPTIONS } from '$lib/constant/index.js';
 	import { Role } from '@prisma/client';
 	import { untrack } from 'svelte';
 
@@ -64,35 +64,18 @@
 	);
 </script>
 
-<PageContainer icon="users" title="Users" isBase>
-	{#snippet topActions()}
-		<Button
-			theme="secondary"
-			variant="icon"
-			class="flex lg:hidden"
-			onclick={() => addUserModal.open()}
-		>
-			<UserPlus />
-		</Button>
-	{/snippet}
-	{#snippet actionsRow()}
-		{@const Icon = PAGE_ICONS['users']}
-		<Icon />
-
-		<h1 class="grow text-2xl font-semibold">Users</h1>
-		<Button class="hidden md:flex" onclick={() => addUserModal.open()}>
-			<UserPlus />
-			<span> Invite user </span>
-		</Button>
-	{/snippet}
-
+<PageContainer title="Users" isBase>
 	<div class="w-full flex justify-between gap-x-1 lg:gap-x-1.5">
 		<VSelector value={tab} options={TAB_OPTIONS} onchange={(v) => (tab = v)}></VSelector>
 
 		<div class="w-full flex justify-end gap-x-1 md:gap-x-1.5">
 			<ExpandableSearchInput placeholder="Find user" bind:value={search} />
-
 			<SortMenu options={sortOptions} bind:value={sort} />
+
+			<Button onclick={() => addUserModal.open()}>
+				<UserPlus />
+				<span class="hidden md:block"> Invite user </span>
+			</Button>
 		</div>
 	</div>
 

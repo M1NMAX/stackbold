@@ -19,7 +19,6 @@ import {
 	getPropertyDefaultValue,
 	getPropertyOption,
 	getPropertyRef,
-	groupPropertiesWithoutRef,
 	hasRef,
 	isBidirectionalRelation,
 	isBundleValueInjectable
