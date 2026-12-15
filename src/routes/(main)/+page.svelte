@@ -39,7 +39,7 @@
 
 			<div class="w-full flex gap-x-2 overflow-x-auto hd-scroll">
 				{#each data.collections as collection (collection.id)}
-					<CollectionOverview {collection} class="min-w-36 lg:min-w-40 first:ml-2 last:ml-2" />
+					<CollectionOverview {collection} class="min-w-36 lg:min-w-40 first:ml-2 last:mr-2" />
 				{/each}
 			</div>
 		</section>
