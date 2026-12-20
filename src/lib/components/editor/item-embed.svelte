@@ -133,7 +133,7 @@
 				onEnter();
 				break;
 			case 'Backspace':
-				if (el.value === '') {
+				if (el.value.trim() === '') {
 					e.preventDefault();
 					updNameDebounce.clear();
 					onDelete();

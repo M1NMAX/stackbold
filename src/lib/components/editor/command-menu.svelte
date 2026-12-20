@@ -35,9 +35,12 @@
 			}}
 		>
 			{#if Icon}
-				<Icon class={tm(active && 'text-primary')} />
+				<Icon />
 			{/if}
-			<span>{item.title}</span>
+			<span class="grow text-start">{item.title}</span>
+			{#if active}
+				<span class="size-2 rounded-full bg-primary"> </span>
+			{/if}
 		</Button>
 	{/each}
 	{#if items.length === 0}

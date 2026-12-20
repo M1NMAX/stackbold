@@ -300,7 +300,7 @@
 				<Button
 					theme="ghost"
 					variant="cicon"
-					class={tm(btn.active() ? 'bg-secondary/70' : 'bg-transparent')}
+					class={tm(btn.active() ? 'bg-secondary/70 text-primary' : 'bg-transparent')}
 					title={btn.label}
 					aria-pressed={btn.active()}
 					onmousedown={(e) => {

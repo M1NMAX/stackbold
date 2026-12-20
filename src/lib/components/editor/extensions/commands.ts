@@ -116,13 +116,13 @@ export function createCommandsExtension(
 	});
 }
 
-export function isCommandItemActiveForNode(item: CommandItem, ed: Editor, position: number) {
-	const resolvedPos = ed.state.doc.resolve(position);
+export function isCommandItemActiveForNode(item: CommandItem, editor: Editor, position: number) {
+	const resolvedPos = editor.state.doc.resolve(position);
 	for (let depth = 1; depth <= resolvedPos.depth; depth++) {
 		const result = matchByType(item, resolvedPos.node(depth));
 		if (result !== null) return result;
 	}
-	const nodeAtPos = ed.state.doc.nodeAt(position);
+	const nodeAtPos = editor.state.doc.nodeAt(position);
 	if (nodeAtPos) {
 		const result = matchByType(item, nodeAtPos);
 		if (result !== null) return result;

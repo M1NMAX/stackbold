@@ -246,17 +246,14 @@
 						onSelect: (item) => props.command(item)
 					});
 				},
-
 				onUpdate(props) {
 					slashMenu.updateItems(props.items);
 					slashMenu.updateReference(() => props.clientRect?.() ?? new DOMRect());
 					slashMenu.updateOnSelect((item) => props.command(item));
 				},
-
 				onKeyDown({ event }) {
 					return slashMenu.handleKeyDown(event);
 				},
-
 				onExit() {
 					slashMenu.destroy();
 				}
@@ -483,15 +480,13 @@
 				ItemEmbedNode.configure({ context, onClickItem, createItem, deleteItem }),
 				createCommandsExtension(commandRenderer, COMMANDS),
 				DragHandle.configure({
-					nested: true,
+					nested: false,
 					getReferencedVirtualElement: getDragHandleVirtualElement,
-
 					onNodeChange: ({ node }) => {
 						blockMenuNode = node;
 						blockMenuPosition = node ? findNodePosition(node) : null;
 						if (dragHandleEl) dragHandleEl.dataset.active = node ? 'true' : 'false';
 					},
-
 					render: () => {
 						const el = document.createElement('div');
 						el.classList.add('drag-handle');

@@ -282,6 +282,10 @@ input[type='number'] {
 			}
 		}
 
+		.upload-skeleton {
+			@apply h-20 w-full my-2 animate-pulse rounded-md bg-muted;
+		}
+
 		.img-wrapper,
 		.attachment {
 			@apply w-full my-3 rounded-lg;
@@ -312,10 +316,6 @@ input[type='number'] {
 					}
 				}
 			}
-		}
-
-		.upload-skeleton {
-			@apply h-20 w-full my-2  animate-pulse rounded-md bg-muted;
 		}
 
 		.img-wrapper {

@@ -91,90 +91,6 @@
 		updCollectionDebounced({ name: targetEl.value });
 	}
 
-	async function handleOnInputCollectionDesc(e: Event) {
-		const description = (e.target as HTMLTextAreaElement).value;
-
-		updCollectionDebounced({ description });
-	}
-
-	async function saveContent(args: Omit<RouterInputs['collections']['saveContent'], 'id'>) {
-		await collectionState.saveContent({ ...args, id: collection.id });
-	}
-
-	const saveContentDebounced = debounce(saveContent, DEBOUNCE_INTERVAL);
-
-	function appendItemToContent(id: string) {
-		const base = toEditorContent(collection.content) ?? DEFAULT_EDITOR_CONTENT;
-		const content = base.content ?? [];
-
-		// const already = JSON.stringify(content).includes(`"itemId":"${id}"`);
-		return { ...base, content: [...content, { type: ITEM_NODE_NAME, attrs: { id } }] };
-	}
-
-	async function handleUploadAttachment(file: File) {
-		const uploadUrl = await collectionState.getAttachmentUploadUrl({
-			collectionId: collection.id,
-			filename: file.name
-		});
-
-		if (!uploadUrl) return null;
-
-		const response = await uploadFileToUrl(uploadUrl, file);
-		if (!response.ok) return null;
-
-		return collectionState.confirmAttachment({
-			collectionId: collection.id,
-			filename: file.name,
-			mimeType: file.type,
-			size: file.size,
-			key: extractFilenameFromUrl(uploadUrl)
-		});
-	}
-
-	async function handleDownloadAttachment(key: string) {
-		if (!key || key.trim() === '') return;
-		const tid = toastState.loading('Downloading attachment...');
-
-		try {
-			const response = await collectionState.getAttachmentDownloadUrl({
-				collectionId: collection.id,
-				key
-			});
-
-			if (!response) return;
-			const link = document.createElement('a');
-			link.href = response.url;
-			link.download = response.filename;
-
-			link.style.display = 'none';
-			document.body.appendChild(link);
-			link.click();
-
-			document.body.removeChild(link);
-		} catch (_) {
-			toastState.error();
-		} finally {
-			toastState.remove(tid);
-		}
-	}
-
-	async function handleDeleteAttachment(key: string) {
-		if (!key || key.trim() === '') return;
-		await collectionState.orphanAttachment({ key, collectionId: collection.id });
-	}
-
-	function handleEditorCreateItem() {
-		return itemState.createItem({ name: '', collectionId: collection.id }, false);
-	}
-
-	async function handleDeleteItem(id: string) {
-		return await itemState.deleteItem(id);
-	}
-
-	function handleEditorError(err: string) {
-		toastState.error(err);
-	}
-
 	async function handleCreateItem(e: SubmitEvent & { currentTarget: HTMLFormElement }) {
 		e.preventDefault();
 
@@ -232,6 +148,85 @@
 		});
 		if (!id) return;
 		await clickItem(id);
+	}
+
+	//Editor
+	async function handleEditorCreateItem() {
+		return await itemState.createItem({ name: '', collectionId: collection.id }, false);
+	}
+
+	async function handleEditorDeleteItem(id: string) {
+		return await itemState.deleteItem(id);
+	}
+
+	async function saveContent(args: Omit<RouterInputs['collections']['saveContent'], 'id'>) {
+		await collectionState.saveContent({ ...args, id: collection.id });
+	}
+
+	const saveContentDebounced = debounce(saveContent, DEBOUNCE_INTERVAL);
+
+	function appendItemToContent(id: string) {
+		const base = toEditorContent(collection.content) ?? DEFAULT_EDITOR_CONTENT;
+		const content = base.content ?? [];
+
+		// const already = JSON.stringify(content).includes(`"itemId":"${id}"`);
+		return { ...base, content: [...content, { type: ITEM_NODE_NAME, attrs: { id } }] };
+	}
+
+	async function handleEditorUploadAttachment(file: File) {
+		const uploadUrl = await collectionState.getAttachmentUploadUrl({
+			collectionId: collection.id,
+			filename: file.name
+		});
+
+		if (!uploadUrl) return null;
+
+		const response = await uploadFileToUrl(uploadUrl, file);
+		if (!response.ok) return null;
+
+		return collectionState.confirmAttachment({
+			collectionId: collection.id,
+			filename: file.name,
+			mimeType: file.type,
+			size: file.size,
+			key: extractFilenameFromUrl(uploadUrl)
+		});
+	}
+
+	async function handleEditorDownloadAttachment(key: string) {
+		if (!key || key.trim() === '') return;
+		const tid = toastState.loading('Downloading attachment...');
+
+		try {
+			const response = await collectionState.getAttachmentDownloadUrl({
+				collectionId: collection.id,
+				key
+			});
+
+			if (!response) return;
+			const link = document.createElement('a');
+			link.href = response.url;
+			link.download = response.filename;
+
+			link.style.display = 'none';
+			document.body.appendChild(link);
+			link.click();
+
+			document.body.removeChild(link);
+		} catch (_) {
+			toastState.error();
+		} finally {
+			toastState.remove(tid);
+		}
+	}
+
+	async function handleEditorDeleteAttachment(key: string) {
+		if (!key || key.trim() === '') return;
+		await collectionState.orphanAttachment({ key, collectionId: collection.id });
+	}
+
+	function handleEditorError(err: string) {
+		toastState.error(err);
 	}
 
 	// View
@@ -360,10 +355,10 @@
 			<Editor
 				content={toEditorContent(collection.content)}
 				onUpdate={(content) => saveContentDebounced({ content: content as Content })}
-				onUploadFile={handleUploadAttachment}
-				onDownloadFile={handleDownloadAttachment}
-				onDeleteFile={handleDeleteAttachment}
-				deleteItem={handleDeleteItem}
+				onUploadFile={handleEditorUploadAttachment}
+				onDownloadFile={handleEditorDownloadAttachment}
+				onDeleteFile={handleEditorDeleteAttachment}
+				deleteItem={handleEditorDeleteItem}
 				createItem={handleEditorCreateItem}
 				onClickItem={(id) => clickItem(id)}
 				onError={handleEditorError}
