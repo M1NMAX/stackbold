@@ -167,6 +167,14 @@
 		return itemState.createItem({ name: '', collectionId: collection.id }, false);
 	}
 
+	async function handleDeleteItem(id: string) {
+		return await itemState.deleteItem(id);
+	}
+
+	function handleEditorError(err: string) {
+		toastState.error(err);
+	}
+
 	async function handleCreateItem(e: SubmitEvent & { currentTarget: HTMLFormElement }) {
 		e.preventDefault();
 
@@ -355,8 +363,10 @@
 				onUploadFile={handleUploadAttachment}
 				onDownloadFile={handleDownloadAttachment}
 				onDeleteFile={handleDeleteAttachment}
+				deleteItem={handleDeleteItem}
 				createItem={handleEditorCreateItem}
 				onClickItem={(id) => clickItem(id)}
+				onError={handleEditorError}
 			/>
 		{/key}
 	{:else}

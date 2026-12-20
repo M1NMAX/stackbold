@@ -11,6 +11,7 @@ export interface ItemOptions {
 	context: Map<any, any>;
 	onClickItem: (id: string) => void;
 	createItem: () => Promise<string | null>;
+	deleteItem: (id: string) => Promise<boolean>;
 }
 
 export const ITEM_NODE_NAME = 'itemEmbed';
@@ -39,7 +40,8 @@ export const ItemEmbedNode = Node.create<ItemOptions>({
 			HTMLAttributes: {},
 			context: new Map(),
 			onClickItem: noop,
-			createItem: async () => null
+			createItem: async () => null,
+			deleteItem: async () => true
 		};
 	},
 
@@ -163,7 +165,7 @@ export const ItemEmbedNode = Node.create<ItemOptions>({
 				}
 			};
 
-			const deleteSelf = () => {
+			const deleteSelf = async () => {
 				const pos = getPos();
 				if (typeof pos !== 'number') return;
 
@@ -175,9 +177,16 @@ export const ItemEmbedNode = Node.create<ItemOptions>({
 				const nodeBefore = pos > 0 ? editor.state.doc.resolve(pos).nodeBefore : null;
 				if (nodeBefore?.type.name === this.name) {
 					focusOnNameInput(editor, pos - nodeBefore.nodeSize, false);
-					return;
+				} else if (!focusEditorFrom(editor, pos, -1)) {
+					focusEditorFrom(editor, pos, 1);
 				}
-				if (!focusEditorFrom(editor, pos, -1)) focusEditorFrom(editor, pos, 1);
+
+				const id = node.attrs.id;
+				const ok = await this.options.deleteItem(id);
+				if (!ok) {
+					const insertAt = Math.min(pos, editor.state.doc.content.size);
+					editor.chain().insertContentAt(insertAt, { type: this.name, attrs: { id } }).run();
+				}
 			};
 
 			const insertItemBelow = async () => {

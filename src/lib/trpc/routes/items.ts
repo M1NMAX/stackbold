@@ -270,7 +270,8 @@ async function updateRef(args: z.infer<typeof refUpdateSchema>, userId: string) 
 async function deleteItem(id: string, userId: string) {
 	await canAccessItem(id, userId);
 
-	await prisma.item.update({ where: { id }, data: { deletedAt: new Date() } });
+	const item = await prisma.item.update({ where: { id }, data: { deletedAt: new Date() } });
+	return item != null;
 }
 
 async function restoreItem(id: string, userId: string) {

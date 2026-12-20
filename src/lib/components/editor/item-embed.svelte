@@ -151,14 +151,24 @@
 </script>
 
 {#if status === 'loading'}
-	<div class="skeleton">loading...</div>
+	<div class="h-12 w-full flex items-start gap-2 my-2 animate-pulse">
+		<div class="size-5 rounded-md bg-muted"></div>
+		<div class="grow h-full flex flex-col justify-between">
+			<div class="h-5 w-full rounded-md bg-muted"></div>
+			<div class="flex gap-x-2">
+				{#each { length: 3 } as _}
+					<div class="h-4 w-10 rounded-md bg-muted"></div>
+				{/each}
+			</div>
+		</div>
+	</div>
 {:else if status === 'active' && item}
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
 		data-active={item.id === itemState.active ? '' : undefined}
 		aria-current={item.id === itemState.active ? 'true' : undefined}
-		class="group relative isolate flex w-full cursor-pointer items-start gap-x-2 my-2.5 p-1
+		class="group relative isolate flex w-full cursor-pointer items-start gap-x-2 my-2.5 py-0.5 px-1
 				before:absolute before:inset-y-0 before:-z-10
 				before:left-[calc(50%-50cqw)] before:w-[100cqw]
 				before:border-r-2 before:border-transparent before:transition-colors

@@ -219,19 +219,20 @@ export class ItemState {
 	async deleteItem(id: string) {
 		const gen = this.#generation;
 		const target = this.#cache.get(id);
-		if (!target) return;
+		if (!target) return false;
 
 		const idx = this.items.findIndex((i) => i.id === id);
 		this.#cache.set(id, { ...target, deletedAt: new Date() });
 		if (idx !== -1) this.#removeFromView(id);
 
 		try {
-			await trpc().items.delete.mutate(id);
+			return await trpc().items.delete.mutate(id);
 		} catch (error) {
-			if (gen !== this.#generation) return;
+			if (gen !== this.#generation) return false;
 			this.#toastState.error(getTRPCErrorMsg(error));
 			this.#cache.set(id, target);
 			if (idx !== -1) this.items.splice(Math.min(idx, this.items.length), 0, target);
+			return false;
 		}
 	}
 

@@ -23,13 +23,15 @@
 		type CommandItem,
 		type CommandRenderFactory,
 		createCommandList,
-		type UploadResult,
 		ITEM_NODE_NAME,
-		buildPruneTr
+		buildPruneTr,
+		uploadPlaceholderKey,
+		findPlaceholder,
+		UploadPlaceholder
 	} from './extensions/index.js';
 	import { getItemState } from '$lib/components/item/index.js';
 	import { ALLOWED_ATTACHMENT_TYPES, ALLOWED_IMAGES_TYPES } from '$lib/constant/index.js';
-	import { validateFile, isImage } from '$lib/utils/index.js';
+	import { validateFile, isImage, useId } from '$lib/utils/index.js';
 
 	type CommandMenuProps = {
 		items: CommandItem[];
@@ -50,6 +52,13 @@
 		alignLeft?: boolean;
 	};
 
+	type UploadResult = {
+		filename: string;
+		url: string;
+		mimeType: string;
+		size: number;
+	};
+
 	type Props = {
 		content?: string | JSONContent;
 		onUpdate: (content: JSONContent) => void;
@@ -57,7 +66,9 @@
 		onDownloadFile: (key: string) => void;
 		onDeleteFile: (key: string) => void;
 		createItem: () => Promise<string | null>;
+		deleteItem: (id: string) => Promise<boolean>;
 		onClickItem: (id: string) => void;
+		onError?: (err: string) => void;
 	};
 
 	let {
@@ -67,7 +78,9 @@
 		onDownloadFile,
 		onDeleteFile,
 		createItem,
-		onClickItem
+		deleteItem,
+		onClickItem,
+		onError
 	}: Props = $props();
 
 	const context = getAllContexts();
@@ -76,7 +89,7 @@
 	const HANDLE_SIZE_PX = 24;
 	const HANDLE_GAP_PX = 10;
 	const PLACEHOLDER = "Write, type '/' for commands…";
-	const COMMANDS = createCommandList((() => onUploadFile)(), (() => createItem)());
+	const COMMANDS = createCommandList(uploadAndInsertFile, (() => createItem)());
 	const lowlight = createLowlight(common);
 
 	let version = $state(0);
@@ -257,28 +270,28 @@
 		}
 	}
 
-	function openBlockMenu(handleEl: HTMLElement, currEditor: Editor) {
+	function openBlockMenu(handleEl: HTMLElement, ed: Editor) {
 		if (!blockMenuNode || blockMenuPosition === null) return;
 		const pos = blockMenuPosition;
 
-		currEditor.chain().focus().setNodeSelection(pos).run();
+		ed.chain().focus().setNodeSelection(pos).run();
 
 		blockMenu.open({
 			anchorEl: handleEl,
 			items: COMMANDS,
 			alignLeft: true,
 			getReferenceClientRect: () => handleEl.getBoundingClientRect(),
-			isItemActive: (item) => isCommandItemActiveForNode(item, currEditor, pos),
+			isItemActive: (item) => isCommandItemActiveForNode(item, ed, pos),
 			onSelect: (item) => {
-				currEditor.chain().focus().setNodeSelection(pos).run();
-				item.command(currEditor);
+				ed.chain().focus().setNodeSelection(pos).run();
+				item.command(ed);
 			},
 			onShow: () => {
-				currEditor.commands.lockDragHandle();
+				ed.commands.lockDragHandle();
 				document.addEventListener('keydown', handleBlockMenuKeyDown, true);
 			},
 			onHidden: () => {
-				currEditor.commands.unlockDragHandle();
+				ed.commands.unlockDragHandle();
 				document.removeEventListener('keydown', handleBlockMenuKeyDown, true);
 			}
 		});
@@ -351,28 +364,31 @@
 		return btn;
 	}
 
-	async function handleFileDropOrPaste(file: File, currEditor: Editor, pos: number | null = null) {
+	async function uploadAndInsertFile(file: File, ed: Editor, pos: number | null = null) {
 		const err = validateFile(file);
 		if (err) {
-			//TODO: show error
+			onError?.(err);
 			return;
 		}
 
 		const isImg = isImage(file);
+		const at = pos ?? ed.state.selection.anchor;
+		const placeholderId = useId('editor-upload-placeholder');
+		ed.view.dispatch(ed.state.tr.setMeta(uploadPlaceholderKey, { add: { id: placeholderId, at } }));
 
-		try {
-			const result = await onUploadFile(file);
-			if (!result) return;
+		const result = await onUploadFile(file);
+		if (!result || ed.isDestroyed) return;
 
-			const at = pos ?? currEditor.state.selection.anchor;
-			const content = isImg
-				? { type: 'image', attrs: { src: result.url, alt: result.filename } }
-				: { type: 'attachment', attrs: result };
+		const placeholder = findPlaceholder(ed.state, placeholderId);
+		if (!placeholder) return;
 
-			currEditor.chain().focus().insertContentAt(at, content).run();
-		} catch (e) {
-			//TODO: Show error;
-		}
+		ed.view.dispatch(ed.state.tr.setMeta(uploadPlaceholderKey, { remove: { id: placeholderId } }));
+
+		const content = isImg
+			? { type: 'image', attrs: { src: result.url, alt: result.filename } }
+			: { type: 'attachment', attrs: result };
+
+		ed.chain().focus().insertContentAt(at, content).run();
 	}
 
 	function updateToolbar() {
@@ -452,18 +468,19 @@
 				}),
 				FileHandler.configure({
 					allowedMimeTypes: [...ALLOWED_IMAGES_TYPES, ...ALLOWED_ATTACHMENT_TYPES],
-					onDrop: (currentEditor, files, pos) => {
-						files.forEach((file) => handleFileDropOrPaste(file, currentEditor, pos));
+					onDrop: (ed, files, pos) => {
+						files.forEach((file) => uploadAndInsertFile(file, ed, pos));
 					},
-					onPaste: (currentEditor, files, htmlContent) => {
+					onPaste: (ed, files, htmlContent) => {
 						files.forEach((file) => {
 							if (htmlContent) return false;
-							handleFileDropOrPaste(file, currentEditor);
+							uploadAndInsertFile(file, ed);
 						});
 					}
 				}),
 
-				ItemEmbedNode.configure({ context, onClickItem, createItem }),
+				UploadPlaceholder,
+				ItemEmbedNode.configure({ context, onClickItem, createItem, deleteItem }),
 				createCommandsExtension(commandRenderer, COMMANDS),
 				DragHandle.configure({
 					nested: true,
@@ -563,6 +580,17 @@
 </script>
 
 <div class="relative w-full">
+	{#if !editor}
+		<div class="mx-auto max-w-3xl animate-pulse space-y-3 px-2 mouse:@xl:px-16" aria-hidden="true">
+			{#each { length: 6 } as _}
+				<div class="h-7 w-2/5 rounded bg-muted"></div>
+				<div class="h-4 w-full rounded bg-muted"></div>
+				<div class="h-4 w-11/12 rounded bg-muted"></div>
+				<div class="h-4 w-3/4 rounded bg-muted"></div>
+			{/each}
+		</div>
+	{/if}
+
 	<div bind:this={editorEl} class="editor-content"></div>
 
 	<div bind:this={toolbarFloatEl}>

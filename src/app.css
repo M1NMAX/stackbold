@@ -208,6 +208,10 @@ input[type='number'] {
 .editor-content {
 	@apply max-w-3xl mx-auto outline-none caret-primary;
 
+	.ProseMirror-hideselection input[data-item-name-input] {
+		@apply caret-primary;
+	}
+
 	.ProseMirror {
 		@apply relative w-full px-2 mouse:@xl:px-16 text-secondary-foreground text-base outline-none;
 
@@ -310,6 +314,10 @@ input[type='number'] {
 			}
 		}
 
+		.upload-skeleton {
+			@apply h-20 w-full my-2  animate-pulse rounded-md bg-muted;
+		}
+
 		.img-wrapper {
 			@apply relative;
 
@@ -319,6 +327,14 @@ input[type='number'] {
 
 			> .actions {
 				@apply absolute top-1 right-1;
+			}
+		}
+
+		.img-wrapper[data-loading] {
+			@apply min-h-48 min-w-64 animate-pulse rounded-md bg-muted;
+
+			> img {
+				@apply opacity-0;
 			}
 		}
 

@@ -3,7 +3,6 @@ import type { Node } from '@tiptap/pm/model';
 import { Extension } from '@tiptap/core';
 import Suggestion, { type SuggestionProps, type SuggestionKeyDownProps } from '@tiptap/suggestion';
 import { ALLOWED_ATTACHMENT_TYPES, ALLOWED_IMAGES_TYPES } from '$lib/constant/index.js';
-import { validateFile } from '$lib/utils/index.js';
 
 export interface CommandItem {
 	icon: string;
@@ -11,18 +10,11 @@ export interface CommandItem {
 	command: (editor: Editor) => void;
 }
 
-export type UploadResult = {
-	filename: string;
-	url: string;
-	mimeType: string;
-	size: number;
-};
-
-export type UploadHandler = (file: File) => Promise<UploadResult | null>;
+export type UploadAndInsertFile = (file: File, editor: Editor, pos: number) => Promise<void>;
 export type CreateItemHandler = () => Promise<string | null>;
 
 export function createCommandList(
-	uploadHandler: UploadHandler,
+	uploadAndInsertFile: UploadAndInsertFile,
 	createItemHandler: CreateItemHandler
 ): CommandItem[] {
 	return [
@@ -79,12 +71,12 @@ export function createCommandList(
 		{
 			icon: 'image',
 			title: 'Image',
-			command: (editor) => triggerFileUpload(editor, true, uploadHandler)
+			command: (editor) => triggerFileUpload(editor, true, uploadAndInsertFile)
 		},
 		{
 			icon: 'attachment',
 			title: 'Attachment',
-			command: (editor) => triggerFileUpload(editor, false, uploadHandler)
+			command: (editor) => triggerFileUpload(editor, false, uploadAndInsertFile)
 		}
 	];
 }
@@ -124,13 +116,13 @@ export function createCommandsExtension(
 	});
 }
 
-export function isCommandItemActiveForNode(item: CommandItem, editor: Editor, position: number) {
-	const resolvedPos = editor.state.doc.resolve(position);
+export function isCommandItemActiveForNode(item: CommandItem, ed: Editor, position: number) {
+	const resolvedPos = ed.state.doc.resolve(position);
 	for (let depth = 1; depth <= resolvedPos.depth; depth++) {
 		const result = matchByType(item, resolvedPos.node(depth));
 		if (result !== null) return result;
 	}
-	const nodeAtPos = editor.state.doc.nodeAt(position);
+	const nodeAtPos = ed.state.doc.nodeAt(position);
 	if (nodeAtPos) {
 		const result = matchByType(item, nodeAtPos);
 		if (result !== null) return result;
@@ -165,28 +157,16 @@ function matchByType(item: CommandItem, node: Node) {
 	}
 }
 
-function triggerFileUpload(editor: Editor, isImage: boolean, uploadHandler: UploadHandler) {
+function triggerFileUpload(editor: Editor, isImage: boolean, uploadAndInsert: UploadAndInsertFile) {
+	const pos = editor.state.selection.anchor;
+
 	const input = document.createElement('input');
 	input.type = 'file';
 	input.accept = isImage ? ALLOWED_IMAGES_TYPES.join(',') : ALLOWED_ATTACHMENT_TYPES.join(',');
 	input.onchange = async () => {
 		const file = input.files?.[0];
 		if (!file) return;
-
-		const err = validateFile(file);
-		if (err) {
-			//TODO: Show error
-			return;
-		}
-
-		const result = await uploadHandler(file);
-		if (!result) return;
-
-		if (isImage) {
-			editor.chain().focus().setImage({ src: result.url, alt: result.filename }).run();
-		} else {
-			editor.chain().focus().setAttachment(result).run();
-		}
+		uploadAndInsert(file, editor, pos);
 	};
 	input.click();
 }

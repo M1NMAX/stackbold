@@ -25,9 +25,19 @@ export const ImageWithDelete = Image.extend<ImageWithDeleteOptions>({
 			dom.style.position = 'relative';
 			dom.style.display = 'inline-block';
 
+			const setLoading = (src: string, alt: string) => {
+				dom.dataset.loading = '';
+				img.src = src;
+				img.alt = alt;
+				if (img.complete) delete dom.dataset.loading;
+			};
+
 			const img = document.createElement('img');
-			img.src = node.attrs.src;
-			img.alt = node.attrs.alt ?? '';
+
+			img.addEventListener('load', () => delete dom.dataset.loading);
+			img.addEventListener('error', () => delete dom.dataset.loading);
+
+			setLoading(node.attrs.src, node.attrs.alt ?? '');
 			dom.appendChild(img);
 
 			const actions = document.createElement('div');
