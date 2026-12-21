@@ -17,7 +17,7 @@
 	import { capitalizeFirstLetter } from '$lib/utils/index.js';
 	import { getContext } from 'svelte';
 	import { AddView, getViewState, ViewEditor } from '$lib/components/view/index.js';
-	import { getCollectionState, getCollectionView } from '$lib/components/collection/index.js';
+	import { getCollectionState } from '$lib/components/collection/index.js';
 
 	const TABS_OPTIONS = { PROPERTIES: 'PROPERTIES', VIEWS: 'VIEWS' } as const;
 	type Tab = (typeof TABS_OPTIONS)[keyof typeof TABS_OPTIONS];

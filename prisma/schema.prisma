@@ -157,7 +157,7 @@ model Collection {
   isPinned           Boolean                @default(true)
   isTaskModeEnabled  Boolean                @default(false)
   description        String                 @default("")
-  itemsOnly          Boolean                @default(false)
+  groupItemsByViews  Boolean                @default(false)
   isTemplate         Boolean                @default(false)
   templateUsageCount Int                    @default(0)
   templateCategory   TemplateCategory?

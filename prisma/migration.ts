@@ -11,10 +11,10 @@ async function migrate() {
 
 	// await prisma.collection.updateMany({ data: { content: defaultContent } });
 	//
-	// await prisma.collection.updateMany({ data: { itemsOnly: true } });
+	await prisma.collection.updateMany({ data: { groupItemsByViews: true } });
 	// await prisma.collection.updateMany({ data: { isTaskModeEnabled: false } });
 	// await prisma.item.updateMany({ data: { isDone: false } });
-	await prisma.item.updateMany({ data: { deletedAt: null } });
+	// await prisma.item.updateMany({ data: { deletedAt: null } });
 }
 
 migrate()

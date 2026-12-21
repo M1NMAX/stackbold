@@ -5,9 +5,16 @@
 	import type { SearchableCollection, SearchableCollectionAsOption } from '$lib/types.js';
 	import { Dialog, Empty, HSeparator, SearchInput, Shortcut } from '$lib/components/base/index.js';
 	import { trpc } from '$lib/trpc/client';
-	import { applyFilter, escapeRegex, preSearchData, tm, useId } from '$lib/utils/index.js';
+	import {
+		applyFilter,
+		escapeRegex,
+		getCollectionPageUrl,
+		preSearchData,
+		tm,
+		useId
+	} from '$lib/utils/index.js';
 	import { tick } from 'svelte';
-	import { getCollectionState, getCollectionView } from '$lib/components/collection/index.js';
+	import { getCollectionState } from '$lib/components/collection/index.js';
 	import { COLLECTION_ICONS, DEBOUNCE_INTERVAL } from '$lib/constant/index.js';
 	import { goto } from '$app/navigation';
 	import { getToastState } from '$lib/states/index.js';
@@ -191,8 +198,7 @@
 						name: collection.name,
 						icon: collection.icon,
 						type: 'collection',
-						onclick: () =>
-							goto(`/collections/${collection.id}?view=${getCollectionView(collection)}`)
+						onclick: () => goto(getCollectionPageUrl(collection))
 					})}
 					{#each collection.items as item}
 						{@render option({

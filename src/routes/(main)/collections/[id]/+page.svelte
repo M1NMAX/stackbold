@@ -257,6 +257,10 @@
 		itemState.viewShortId = viewShortId;
 	}
 
+	async function refreshCollection() {
+		await itemState.refresh(viewState.viewShortId);
+	}
+
 	function isCollectionEmpty() {
 		return itemState.items.length === 0 && viewState.views.every((v) => v.filters.length === 0);
 	}
@@ -308,7 +312,9 @@
 	icon={collection.icon}
 	title={collection ? collection.name : ''}
 	class={tm(panelState.isOpen && 'w-0 md:w-1/2')}
-	contentClass={tm(collection.itemsOnly ? 'md:px-6' : '@container overflow-x-clip px-0 md:px-0')}
+	contentClass={tm(
+		collection.groupItemsByViews ? 'md:px-6' : '@container overflow-x-clip px-0 md:px-0'
+	)}
 >
 	{#snippet topActions()}
 		<div class="flex justify-end items-center gap-x-1.5">
@@ -323,14 +329,14 @@
 			<Tooltip triggerBy={`collection-${collection.id}-struct-btn`} align="end" placement="bottom">
 				Collection structure
 			</Tooltip>
-			<CollectionMenu {collection} />
+			<CollectionMenu {collection} refresh={() => refreshCollection()} />
 		</div>
 	{/snippet}
 
 	<div
 		class={tm(
 			'w-full flex items-center gap-x-2 mb-2',
-			collection.itemsOnly ? '' : 'max-w-3xl mx-auto px-2 mouse:@xl:px-16'
+			collection.groupItemsByViews ? '' : 'max-w-3xl mx-auto px-2 mouse:@xl:px-16'
 		)}
 	>
 		<IconPicker name={collection.icon} onIconChange={(icon) => updCollection({ icon })} />
@@ -350,7 +356,7 @@
 		<span class="text-primary"> {renameCollectionError}</span>
 	{/if}
 
-	{#if !collection.itemsOnly}
+	{#if !collection.groupItemsByViews}
 		{#key collection.id}
 			<Editor
 				content={toEditorContent(collection.content)}
@@ -395,7 +401,7 @@
 		{/if}
 	{/if}
 	{#snippet footer()}
-		{#if collection.itemsOnly}
+		{#if collection.groupItemsByViews}
 			<PageFooter class="flex">
 				{#if isNewItemInputVisible}
 					<form onsubmit={handleCreateItem} class="relative w-full">

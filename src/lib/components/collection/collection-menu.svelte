@@ -2,7 +2,6 @@
 	import Copy from '@lucide/svelte/icons/copy';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Trash from '@lucide/svelte/icons/trash';
-	import Scroll from '@lucide/svelte/icons/scroll';
 	import Star from '@lucide/svelte/icons/star';
 	import StarOff from '@lucide/svelte/icons/star-off';
 	import SquareCheckBig from '@lucide/svelte/icons/square-check-big';
@@ -21,9 +20,10 @@
 
 	type Props = {
 		collection: Collection;
+		refresh: () => Promise<void>;
 	};
 
-	let { collection }: Props = $props();
+	let { collection, refresh }: Props = $props();
 
 	let wrapper = new ModalState();
 
@@ -43,11 +43,15 @@
 		});
 	}
 
-	async function toggleItemsOnlyMode() {
+	async function toggleGroupItemsByViewsMode() {
 		wrapper.close();
+
+		const groupItemsByViews = !collection.groupItemsByViews;
+
+		if (groupItemsByViews) await refresh();
 		await collectionState.updCollection({
 			id: collection.id,
-			itemsOnly: !collection.itemsOnly
+			groupItemsByViews
 		});
 	}
 
@@ -83,9 +87,9 @@
 		<Layers />
 		<span class="grow"> Group items by views </span>
 		<Switch
-			id={`collection-item-only-mode-${collection.id}`}
-			checked={collection.itemsOnly}
-			onchange={() => toggleItemsOnlyMode()}
+			id={`collection-group-items-by-views-mode-${collection.id}`}
+			checked={collection.groupItemsByViews}
+			onchange={() => toggleGroupItemsByViewsMode()}
 		/>
 	</Label>
 
