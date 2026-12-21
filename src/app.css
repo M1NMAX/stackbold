@@ -453,22 +453,6 @@ input[type='number'] {
 		--input: 240 5.9% 90%;
 		--ring: 346.8 77.2% 49.8%;
 		--radius: 0.35rem;
-
-		--editor-surface: #ffffff;
-		--editor-bg: #ffffff;
-		--editor-border: #e5e7eb;
-		--editor-text: #111827;
-		--editor-muted: #6b7280;
-		--editor-hover: #f3f4f6;
-		--editor-icon-bg: #f9fafb;
-		--editor-active-bg: #e0e7ff;
-		--editor-active: #4f46e5;
-		--editor-code-bg: #f1f5f9;
-		--editor-blockquote-border: #d1d5db;
-		--editor-selection: #c7d2fe;
-
-		--editor-font-body: ui-sans-serif, system-ui, -apple-system, sans-serif;
-		--editor-font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
 	}
 
 	.dark {
