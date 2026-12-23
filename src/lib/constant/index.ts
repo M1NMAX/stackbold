@@ -94,7 +94,6 @@ export const ALLOWED_ATTACHMENT_TYPES = [
 
 export const DEFAULT_FEEDBACK_ERR_MESSAGE = 'Something went wrong :(, try again';
 export const DEFAULT_COPY_TO_CLIPBOARD_MESSAGE = 'Copied to clipboard';
-export const NAME_FIELD = 'name';
 export const DEFAULT_COLLECTION_SHORT_VIEW_ID = 1;
 export const DEFAULT_COLLECTION_ICON = 'folder';
 export const NEW_COLLECTION_NAME = 'New collection';
@@ -121,6 +120,14 @@ export const WEEK_DAYS: { [key: number]: string } = {
 };
 
 export const SCREEN_LG_MEDIA_QUERY = 'min-width: 1024px';
+
+export const IS_DONE_FIELD = 'done';
+export const NAME_FIELD = 'name';
+export const ITEMS_INTERACTIVE_FIELDS = [IS_DONE_FIELD, NAME_FIELD];
+export const ITEMS_INTERACTIVE_FIELDS_TYPES: Record<string, PropertyType> = {
+	[IS_DONE_FIELD]: PropertyType.CHECKBOX,
+	[NAME_FIELD]: PropertyType.TEXT
+};
 
 export const NUMBERICAL_PROPERTY_TYPES: PropertyType[] = [PropertyType.NUMBER];
 

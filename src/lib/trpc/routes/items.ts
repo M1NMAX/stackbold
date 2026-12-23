@@ -1,5 +1,7 @@
 import {
 	DEFAULT_STRING_DELIMITER,
+	IS_DONE_FIELD,
+	ITEMS_INTERACTIVE_FIELDS,
 	NAME_FIELD,
 	ONE_DAY_MS,
 	PROPERTIES_WITH_LISTABLE_OPTIONS,
@@ -325,7 +327,9 @@ async function deletePropertyFileRef(args: z.infer<typeof fileUploadSchema>, use
 async function hydrateProperiesRefs(items: Item[], sorts: Sort[] = []) {
 	if (items.length === 0) return items;
 
-	const sortIds = sorts.filter((s) => s.field !== NAME_FIELD).map((s) => s.field);
+	const sortIds = sorts
+		.filter((s) => !ITEMS_INTERACTIVE_FIELDS.includes(s.field))
+		.map((s) => s.field);
 
 	const properties = await prisma.property.findMany({
 		where: {
@@ -434,7 +438,10 @@ function sortItems(items: Item[], sorts: Sort[], properties: PropertyWithOptions
 		for (const sort of sorts) {
 			let aValue, bValue;
 
-			if (sort.field === NAME_FIELD) {
+			if (sort.field === IS_DONE_FIELD) {
+				aValue = String(a.isDone);
+				bValue = String(b.isDone);
+			} else if (sort.field === NAME_FIELD) {
 				aValue = a.name;
 				bValue = b.name;
 			} else {

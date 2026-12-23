@@ -46,6 +46,9 @@
 	import {
 		FILTERABLE_PROPERTY_TYPES,
 		GROUPABLE_PROPERTY_TYPES,
+		IS_DONE_FIELD,
+		ITEMS_INTERACTIVE_FIELDS,
+		ITEMS_INTERACTIVE_FIELDS_TYPES,
 		NAME_FIELD,
 		THEME_COLORS,
 		VALUE_NONE
@@ -289,16 +292,19 @@
 	{:else if content === CONTENT_OPTIONS.SORT}
 		{@render header('Sort by')}
 		{@render activeSorts()}
-		{#if !isSort(NAME_FIELD)}
-			<Button
-				theme="ghost"
-				variant="menu"
-				onclick={() => addSort({ field: NAME_FIELD, order: SortType.ASC })}
-			>
-				<PropertyIcon key={PropertyType.TEXT} />
-				{capitalizeFirstLetter(NAME_FIELD)}
-			</Button>
-		{/if}
+
+		{#each ITEMS_INTERACTIVE_FIELDS as field (field)}
+			{#if !isSort(field)}
+				<Button
+					theme="ghost"
+					variant="menu"
+					onclick={() => addSort({ field, order: SortType.ASC })}
+				>
+					<PropertyIcon key={ITEMS_INTERACTIVE_FIELDS_TYPES[field]} />
+					{capitalizeFirstLetter(field)}
+				</Button>
+			{/if}
+		{/each}
 
 		{#each propertyState.properties as property}
 			{#if !isSort(property.id)}
@@ -431,8 +437,12 @@
 		<p class="w-full text-xs font-semibold px-2 py-0.5">Active</p>
 		<div class="w-full space-y-0.5 px-0.5 pb-0.5">
 			{#each view.sorts as sort}
-				{#if sort.field === NAME_FIELD}
-					{@render activeSortRow(sort, capitalizeFirstLetter(NAME_FIELD), PropertyType.TEXT)}
+				{#if ITEMS_INTERACTIVE_FIELDS.includes(sort.field)}
+					{@render activeSortRow(
+						sort,
+						capitalizeFirstLetter(sort.field),
+						ITEMS_INTERACTIVE_FIELDS_TYPES[sort.field]
+					)}
 				{:else}
 					{@const property = getProperty(sort.field)}
 					{#if property}
