@@ -12,6 +12,11 @@
 
 	let { children, open = $bindable(false), class: className }: Props = $props();
 
+	function onclickOutside(e: MouseEvent) {
+		e.stopPropagation();
+		close();
+	}
+
 	function close() {
 		open = false;
 	}
@@ -110,7 +115,7 @@
 	<div
 		role="presentation"
 		class="fixed top-0 start-0 z-50 w-full h-full bg-black/80"
-		onclick={close}
+		onclick={onclickOutside}
 	></div>
 	<div
 		use:preventScroll
