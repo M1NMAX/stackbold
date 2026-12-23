@@ -173,16 +173,16 @@
 {:else if property.type === PropertyType.CHECKBOX}
 	<label
 		class={tm(
-			'h-6 lg:h-5 flex items-center justify-center',
+			'h-6 lg:h-5 flex items-center',
 			!isTableView()
 				? `inline-flex items-center justify-center gap-x-1 py-0.5 px-1 rounded-sm text-sm font-semibold ${THEME_COLORS[Color.SLATE]}`
 				: ''
 		)}
 	>
 		<Checkbox
+			size={isTableView() ? 'lg' : 'md'}
 			checked={value == 'true'}
 			onchange={handleCheckboxChange}
-			class="border-secondary-foreground"
 		/>
 		<span class={tm('font-semibold', isTableView() ? 'sr-only' : '')}>{property.name} </span>
 	</label>
