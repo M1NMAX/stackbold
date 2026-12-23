@@ -108,6 +108,16 @@
 		return !!opt;
 	}
 
+	function onclickOption(e: MouseEvent, option: SelectOption) {
+		e.stopPropagation();
+		selectOption(option);
+	}
+
+	function toggleMenu(e: MouseEvent) {
+		e.stopPropagation();
+		menuState.toggle();
+	}
+
 	function selectOption(option: SelectOption) {
 		if (isMulti) {
 			(onselect as MultiSelect)(toggleOption(option));
@@ -117,6 +127,7 @@
 			search = '';
 		}
 	}
+
 	function toggleOption(option: SelectOption) {
 		if (!isSelected(option.id)) return [...selectedOptions, option];
 		return selectedOptions.filter((opt) => opt.id !== option.id);
@@ -226,14 +237,14 @@
 <button
 	id={triggerId}
 	type="button"
-	onclick={() => menuState.toggle()}
+	onclick={toggleMenu}
 	class={buttonVariants({
 		theme: 'secondary',
 		variant: 'menu',
 		className: tm(triggerClass, 'bg-transparent hover:bg-transparent overflow-y-hidden relative')
 	})}
 >
-	{#each selectedToRender as opt}
+	{#each selectedToRender as opt (opt.id)}
 		{@render option(opt)}
 	{:else}
 		<div class="px-1.5 text-sm font-semibold text-secondary-foreground">
@@ -324,7 +335,7 @@
 					role="option"
 					tabindex="-1"
 					aria-selected={option.isSelected}
-					onclick={() => selectOption(option)}
+					onclick={(e) => onclickOption(e, option)}
 					onmouseover={() => highlightOption(option.id)}
 					class={buttonVariants({
 						theme: 'ghost',
