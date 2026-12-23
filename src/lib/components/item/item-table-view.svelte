@@ -2,8 +2,13 @@
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
 	import ToggleRight from '@lucide/svelte/icons/toggle-right';
-	import { aggregatePropertyValue, isPropertyVisible, tm } from '$lib/utils/index.js';
-	import { type Item, PropertyType, type View } from '@prisma/client';
+	import {
+		aggregatePropertyValue,
+		capitalizeFirstLetter,
+		isPropertyVisible,
+		tm
+	} from '$lib/utils/index.js';
+	import type { Item, View } from '@prisma/client';
 	import { getItemState, ItemMenu } from './index.js';
 	import {
 		PropertyValue,
@@ -15,14 +20,18 @@
 		AdaptiveWrapper,
 		Button,
 		buttonVariants,
+		Checkbox,
 		Label,
 		MenuTitle,
 		Switch
 	} from '$lib/components/base/index.js';
 	import {
 		DEBOUNCE_INTERVAL,
+		IS_DONE_FIELD,
 		ITEMS_CHUNK_SIZE,
+		ITEMS_INTERACTIVE_FIELDS_TYPES,
 		MAX_ITEM_NAME_LENGTH,
+		NAME_FIELD,
 		NO_ITEMS
 	} from '$lib/constant/index.js';
 	import type { RouterInputs } from '$lib/trpc/router';
@@ -32,10 +41,11 @@
 	type Props = {
 		view: View;
 		items: Item[];
+		isTaskModeEnabled: boolean;
 		clickOpenItem: (id: string) => void;
 	};
 
-	let { view, items, clickOpenItem }: Props = $props();
+	let { view, items, isTaskModeEnabled, clickOpenItem }: Props = $props();
 	let multiplier = $state(1);
 	const renderLimit = $derived(ITEMS_CHUNK_SIZE * multiplier);
 	const viewState = getViewState();
@@ -72,14 +82,26 @@
 {#if items.length === 0}
 	<p class="text-center">{NO_ITEMS}</p>
 {:else}
-	<div class="overflow-x-auto pb-1.5">
+	<div class="relative overflow-x-auto pb-1.5">
 		<table class="w-full table-auto">
 			<thead>
 				<tr class="text-muted-foreground text-sm">
+					{#if isTaskModeEnabled}
+						<th
+							scope="col"
+							class="w-12 text-center rounded-t-md hover:bg-muted/90 py-2 px-4 cursor-pointer"
+						>
+							<span class="flex items-center">
+								<!-- <PropertyIcon key={ITEMS_SORT_FIELDS_TYPES[IS_DONE_FIELD]} class="mr-2" /> -->
+								<span class="flex items-center"> {capitalizeFirstLetter(IS_DONE_FIELD)} </span>
+							</span>
+						</th>
+					{/if}
+
 					<th scope="col" class="text-left rounded-t-md hover:bg-muted/90 py-2 px-4 cursor-pointer">
 						<span class="flex items-center">
-							<PropertyIcon key={PropertyType.TEXT} class="mr-2" />
-							Name
+							<PropertyIcon key={ITEMS_INTERACTIVE_FIELDS_TYPES[NAME_FIELD]} class="mr-2" />
+							{capitalizeFirstLetter(NAME_FIELD)}
 						</span>
 					</th>
 					{#each properties as property (property.id)}
@@ -104,31 +126,47 @@
 					<tr
 						class={tm(
 							'font-medium text-base whitespace-nowrap border-y border-secondary hover:bg-muted/40 group',
-							item.id === itemState.active && 'outline-2 outline-primary'
+							item.id === itemState.active
+								? 'rounded-md outline-2 -outline-offset-2 outline-primary'
+								: ''
 						)}
 					>
-						<td class="flex items-center justify-between pl-2 pr-1">
-							<input
-								data-id={item.id}
-								value={item.name}
-								oninput={handleOnInput}
-								maxlength={MAX_ITEM_NAME_LENGTH}
-								class="grow py-1.5 px-1 focus:outline-none bg-inherit"
-							/>
+						{#if isTaskModeEnabled}
+							<td class="px-2 border-r">
+								<span class="flex justify-center">
+									<Checkbox
+										size="lg"
+										checked={item.isDone}
+										onchange={() => updItem({ id: item.id, isDone: !item.isDone })}
+									/>
+								</span>
+							</td>
+						{/if}
 
-							<Button
-								theme="secondary"
-								variant="compact"
-								onclick={() => clickOpenItem(item.id)}
-								class="md:invisible md:group-hover:visible"
-							>
-								<PanelLeftOpen class="hidden md:block" />
-								<span> Open </span>
-							</Button>
+						<td class="pl-2 pr-1">
+							<div class="flex items-center justify-between">
+								<input
+									data-id={item.id}
+									value={item.name}
+									oninput={handleOnInput}
+									maxlength={MAX_ITEM_NAME_LENGTH}
+									class="grow py-1.5 px-1 focus:outline-none bg-inherit"
+								/>
+
+								<Button
+									theme="secondary"
+									variant="compact"
+									onclick={() => clickOpenItem(item.id)}
+									class="mouse:invisible mouse:group-hover:visible"
+								>
+									<PanelLeftOpen class="hidden md:block" />
+									<span> Open </span>
+								</Button>
+							</div>
 						</td>
 
 						{#each properties as property (property.id)}
-							<td class="border px-2">
+							<td class="px-2 border">
 								<PropertyValue {view} {property} {item} />
 							</td>
 						{/each}
@@ -184,7 +222,7 @@
 		{#each propertyState.properties as property (property.id)}
 			<Label for={property.id} compact hoverEffect>
 				<PropertyIcon key={property.type} />
-				<span> {property.name} </span>
+				<span class="grow"> {property.name} </span>
 				<Switch
 					id={property.id}
 					checked={isPropertyVisible(view, property.id)}

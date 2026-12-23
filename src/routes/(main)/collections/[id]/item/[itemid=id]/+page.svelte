@@ -18,6 +18,7 @@
 	import {
 		COLLECTION_PAGE_PANEL_CTX_KEY,
 		DEBOUNCE_INTERVAL,
+		IS_DONE_FIELD,
 		MAX_ITEM_NAME_LENGTH,
 		NAME_FIELD
 	} from '$lib/constant/index.js';
@@ -69,7 +70,7 @@
 	}
 
 	async function toggleIsDone() {
-		await itemState.updItem({ id: item.id, isDone: !item.isDone });
+		await itemState.updItem({ id: item.id, isDone: !item.isDone }, shouldRefresh(IS_DONE_FIELD));
 	}
 
 	async function duplicateItem() {

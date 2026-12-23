@@ -16,10 +16,11 @@
 		view: View;
 		items: Item[];
 		scrollTop: number;
+		isTaskModeEnabled: boolean;
 		clickOpenItem: (id: string) => void;
 	};
 
-	let { view, items, scrollTop, clickOpenItem }: Props = $props();
+	let { view, items, scrollTop, isTaskModeEnabled, clickOpenItem }: Props = $props();
 	const propertyState = getPropertyState();
 
 	function shouldRenderEmptyGroups(len: number) {
@@ -44,7 +45,14 @@
 					{#each Object.keys(groupedItems) as key (`group-item-${key}`)}
 						{#if shouldRenderEmptyGroups(groupedItems[key].length)}
 							{@const color = getPropertyColor(targetProperty, key)}
-							<ItemBoardView {key} {view} {scrollTop} items={groupedItems[key]} {clickOpenItem}>
+							<ItemBoardView
+								{key}
+								{view}
+								{scrollTop}
+								{clickOpenItem}
+								{isTaskModeEnabled}
+								items={groupedItems[key]}
+							>
 								{#snippet header()}
 									{@render groupLabel(key, targetProperty, color, groupedItems[key].length)}
 								{/snippet}
@@ -74,11 +82,11 @@
 {#snippet itemView(items: Item[])}
 	<div class="grow space-y-2">
 		{#if view.type === ViewType.TABLE}
-			<ItemTableView {view} {items} {clickOpenItem} />
+			<ItemTableView {view} {items} {isTaskModeEnabled} {clickOpenItem} />
 		{:else if view.type === ViewType.LIST}
-			<ItemListView {view} {items} {clickOpenItem} />
+			<ItemListView {view} {items} {isTaskModeEnabled} {clickOpenItem} />
 		{:else if view.type === ViewType.BOARD}
-			<ItemBoardView key="" {scrollTop} {view} {items} {clickOpenItem}>
+			<ItemBoardView key="" {scrollTop} {view} {items} {isTaskModeEnabled} {clickOpenItem}>
 				{#snippet header()}
 					<div class="w-full flex justify-center items-center gap-x-2">
 						No grouping properties have been selected for this view

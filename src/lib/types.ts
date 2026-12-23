@@ -107,10 +107,6 @@ export type PropertyWithOptions = Property & {
 
 export type OnChangeFn<T> = (value: T) => void;
 
-export type ClickItemEvent = MouseEvent & {
-	currentTarget: EventTarget & HTMLDivElement;
-};
-
 export type ItemsGroup = Record<string, Item[]>;
 
 export type PropertiesSnapshot = { id: string; optionsIds: Map<string, string> };

@@ -397,6 +397,7 @@
 				{items}
 				scrollTop={isLargeScreen.current ? scrollTop : 0}
 				clickOpenItem={(id) => clickItem(id)}
+				isTaskModeEnabled={collection.isTaskModeEnabled}
 			/>
 		{/if}
 	{/if}

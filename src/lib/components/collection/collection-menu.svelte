@@ -83,7 +83,7 @@
 		<Ellipsis />
 	{/snippet}
 
-	<Label for={`collection-item-only-mode-${collection.id}`} compact hoverEffect>
+	<Label for={`collection-group-items-by-views-mode-${collection.id}`} compact hoverEffect>
 		<Layers />
 		<span class="grow"> Group items by views </span>
 		<Switch
