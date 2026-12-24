@@ -145,7 +145,7 @@
 					onkeydown={handleKeydown}
 					{onclickoutside}
 					onclick={stopPropagation}
-					class="w-full h-7 p-1 pr-7 text-md font-semibold focus:outline-none focus-within:ring-2 focus-within:ring-primary rounded-md bg-secondary/30"
+					class="w-full h-7 p-1 pr-7 text-md font-semibold focus:outline-none focus-within:ring-1 focus-within:ring-primary rounded-md bg-secondary/30"
 				/>
 
 				<Button
