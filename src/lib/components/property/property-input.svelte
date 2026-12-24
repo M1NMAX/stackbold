@@ -163,7 +163,12 @@
 {:else if property.type === PropertyType.DATE}
 	<AdaptiveWrapper bind:open={wrapperState.isOpen} floatingAlign="start">
 		{#snippet customTrigger({ id, toggle })}
-			<Field onclick={() => toggle()}>
+			<Field
+				onclick={(e) => {
+					e.stopPropagation();
+					toggle();
+				}}
+			>
 				<Label for={property.id} name={property.name} icon={property.type.toLowerCase()} />
 				<span
 					{id}

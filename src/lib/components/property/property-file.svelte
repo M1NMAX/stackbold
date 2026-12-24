@@ -52,7 +52,8 @@
 	const itemState = getItemState();
 	const toastState = getToastState();
 
-	function onclickAddFile() {
+	function onclickAddFile(e: MouseEvent) {
+		e.stopPropagation();
 		if (!input) return;
 		input.click();
 	}
@@ -90,7 +91,8 @@
 		}
 	}
 
-	async function onclickDownload() {
+	async function onclickDownload(e: MouseEvent) {
+		e.stopPropagation();
 		if (!selected) return;
 		const tid = toastState.loading('Downloading file...');
 
@@ -112,7 +114,8 @@
 		}
 	}
 
-	async function onclickDelete() {
+	async function onclickDelete(e: MouseEvent) {
+		e.stopPropagation();
 		if (!selected) return;
 		const tid = toastState.loading('Deleting file...');
 
@@ -127,6 +130,20 @@
 		} finally {
 			toastState.remove(tid);
 		}
+	}
+
+	function selectFile(e: MouseEvent, file: string) {
+		e.stopPropagation();
+		selected = file;
+	}
+
+	function onclickBack(e: MouseEvent) {
+		e.stopPropagation();
+		selected = null;
+	}
+
+	function onclickFileInput(e: MouseEvent) {
+		e.stopPropagation();
 	}
 
 	$effect(() => {
@@ -175,8 +192,8 @@
 
 {#snippet content()}
 	{#if selected}
-		<div class="w-full flex items-center gap-x-1">
-			<Button theme="ghost" variant="cicon" onclick={() => (selected = null)}>
+		<div class="w-full flex items-start gap-x-1">
+			<Button theme="ghost" variant="cicon" onclick={onclickBack}>
 				<ChevronLeft />
 			</Button>
 			<span class="grow pr-4 py-1 font-semibold text-sm text-center md:text-left">
@@ -195,7 +212,7 @@
 	{:else}
 		{#if value}
 			{#each files as file (file)}
-				<Button theme="ghost" variant="menu" onclick={() => (selected = file)}>
+				<Button theme="ghost" variant="menu" onclick={(e) => selectFile(e, file)}>
 					{@render icon(file)}
 					<span class="grow text-start overflow-hidden whitespace-nowrap text-ellipsis">
 						{file}
@@ -208,6 +225,7 @@
 		<input
 			bind:this={input}
 			onchange={handleFileChange}
+			onclick={onclickFileInput}
 			accept={[...ALLOWED_IMAGES_TYPES, ...ALLOWED_ATTACHMENT_TYPES].join(',')}
 			type="file"
 			name="file"

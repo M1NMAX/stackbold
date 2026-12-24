@@ -142,7 +142,8 @@
 		);
 	}
 
-	function copyUrl() {
+	function onclickCopyUrl(e: MouseEvent) {
+		e.stopPropagation();
 		if (!PROPERTIES_THAT_USE_INPUT.includes(property.type) && !value) return;
 		navigator.clipboard.writeText(value);
 		toastState.success(DEFAULT_COPY_TO_CLIPBOARD_MESSAGE);
@@ -175,7 +176,7 @@
 		class={tm(
 			'h-6 lg:h-5 flex items-center',
 			!isTableView()
-				? `inline-flex items-center justify-center gap-x-1 py-0.5 px-1 rounded-sm text-sm font-semibold ${THEME_COLORS[Color.SLATE]}`
+				? `w-fit inline-flex items-center gap-x-1 py-0.5 px-1 rounded-sm text-sm font-semibold ${THEME_COLORS[Color.SLATE]}`
 				: ''
 		)}
 	>
@@ -183,6 +184,7 @@
 			size={isTableView() ? 'lg' : 'md'}
 			checked={value == 'true'}
 			onchange={handleCheckboxChange}
+			onclick={(e) => e.stopPropagation()}
 		/>
 		<span class={tm('font-semibold', isTableView() ? 'sr-only' : '')}>{property.name} </span>
 	</label>
@@ -336,7 +338,10 @@
 			<div class={tm(buttonClass, 'flex items-center px-1')}>
 				<button
 					{id}
-					onclick={() => toggle()}
+					onclick={(e) => {
+						e.stopPropagation();
+						toggle();
+					}}
 					class={tm('w-full flex justify-start', value ? '' : 'h-full')}
 				>
 					{content}
@@ -346,7 +351,7 @@
 						<span class="h-3 w-[1px] ml-2 bg-secondary-foreground"> </span>
 					{/if}
 
-					<button id={copyBtnTooltipId} onclick={copyUrl} class="ml-2">
+					<button id={copyBtnTooltipId} onclick={onclickCopyUrl} class="ml-2">
 						<Copy class="size-4" />
 					</button>
 					<Tooltip triggerBy={copyBtnTooltipId}>Copy</Tooltip>
