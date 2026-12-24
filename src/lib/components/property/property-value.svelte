@@ -294,6 +294,7 @@
 			maxlength={MAX_PROPERTY_TEXT_LENGTH}
 			oninput={handleOnInput}
 			onkeypress={handleEnterKeypress}
+			class="p-0"
 			ghost
 		/>
 	</AdaptiveWrapper>
@@ -322,6 +323,7 @@
 		/>
 	</AdaptiveWrapper>
 {:else if property.type === PropertyType.URL && shouldShowTrigger()}
+	{@const copyBtnTooltipId = useId(`select-trigger-${property.id}-value-${item.id}`)}
 	{@const content = truncateDomain(value, MAX_PROPERTY_LINK_OVERVIEW_LENGTH)}
 	<AdaptiveWrapper
 		bind:open={wrapperState.isOpen}
@@ -332,48 +334,36 @@
 			value && value.length < MAX_PROPERTY_LINK_OVERVIEW_LENGTH && 'max-w-xs'
 		)}
 	>
-		{#snippet customTrigger({ id, toggle })}
-			{@const copyBtnTooltipId = useId(`select-trigger-${property.id}-value-${item.id}`)}
-
-			<div class={tm(buttonClass, 'flex items-center px-1')}>
-				<button
-					{id}
-					onclick={(e) => {
-						e.stopPropagation();
-						toggle();
-					}}
-					class={tm('w-full flex justify-start', value ? '' : 'h-full')}
-				>
-					{content}
-				</button>
-				{#if value}
-					{#if !isTableView()}
-						<span class="h-3 w-[1px] ml-2 bg-secondary-foreground"> </span>
-					{/if}
-
-					<button id={copyBtnTooltipId} onclick={onclickCopyUrl} class="ml-2">
-						<Copy class="size-4" />
-					</button>
-					<Tooltip triggerBy={copyBtnTooltipId}>Copy</Tooltip>
-				{/if}
-			</div>
-
-			{@render tooltipContent(id)}
+		{#snippet trigger()}
+			{@render tooltipWrapper(content, true, !isTableView())}
 		{/snippet}
 
 		<label for={property.id} class={labelClass}>
 			{property.name}
 		</label>
 
-		<input
-			id={property.id}
-			name={property.name}
-			placeholder="Empty"
-			class="input ghost"
-			type="url"
-			{value}
-			oninput={handleOnInput}
-		/>
+		<div class="flex items-center justify-between">
+			<input
+				id={property.id}
+				name={property.name}
+				placeholder="Empty"
+				class="input ghost"
+				type="url"
+				{value}
+				oninput={handleOnInput}
+			/>
+
+			<Button
+				id={copyBtnTooltipId}
+				onclick={onclickCopyUrl}
+				theme="ghost"
+				variant="cicon"
+				class="lg:size-7"
+			>
+				<Copy />
+			</Button>
+			<Tooltip triggerBy={copyBtnTooltipId}>Copy</Tooltip>
+		</div>
 	</AdaptiveWrapper>
 {:else if shouldShowTrigger()}
 	<AdaptiveWrapper bind:open={wrapperState.isOpen} floatingAlign="start" triggerClass={buttonClass}>
