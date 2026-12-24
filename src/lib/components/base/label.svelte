@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { INPUT_ICONS } from '$lib/constant/index.js';
-	import { tm } from '$lib/utils/index.js';
+	import { tm, useId } from '$lib/utils/index.js';
 	import type { Snippet } from 'svelte';
 
 	type Props = {
+		id?: string;
 		for: string;
 		name?: string;
 		icon?: string;
@@ -14,6 +15,7 @@
 	};
 
 	let {
+		id = useId('label'),
 		for: forProp,
 		name,
 		icon,
@@ -25,6 +27,7 @@
 </script>
 
 <label
+	{id}
 	for={forProp}
 	class={tm(
 		'grow flex items-center gap-2 lg:gap-x-1.5 px-2 text-base lg:text-sm text-secondary-foreground font-medium select-none',

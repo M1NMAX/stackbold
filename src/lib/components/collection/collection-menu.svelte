@@ -15,8 +15,10 @@
 		buttonVariants,
 		HSeparator,
 		Label,
-		Switch
+		Switch,
+		Tooltip
 	} from '$lib/components/base/index.js';
+	import { Info } from '@lucide/svelte';
 
 	type Props = {
 		collection: Collection;
@@ -43,15 +45,15 @@
 		});
 	}
 
-	async function toggleGroupItemsByViewsMode() {
+	async function toggleItemsOnlyMode() {
 		wrapper.close();
 
-		const groupItemsByViews = !collection.groupItemsByViews;
+		const itemsOnly = !collection.itemsOnly;
 
-		if (groupItemsByViews) await refresh();
+		if (itemsOnly) await refresh();
 		await collectionState.updCollection({
 			id: collection.id,
-			groupItemsByViews
+			itemsOnly
 		});
 	}
 
@@ -83,21 +85,29 @@
 		<Ellipsis />
 	{/snippet}
 
-	<Label for={`collection-group-items-by-views-mode-${collection.id}`} compact hoverEffect>
+	<Tooltip triggerBy={`collection-${collection.id}-item-only-tt`} placement="left">
+		Hide other content and organize items in views
+	</Tooltip>
+	<Label
+		id={`collection-${collection.id}-item-only-tt`}
+		for={`collection-${collection.id}-items-only-mode`}
+		compact
+		hoverEffect
+	>
 		<Layers />
-		<span class="grow"> Group items by views </span>
+		<span class="grow"> Show only items </span>
 		<Switch
-			id={`collection-group-items-by-views-mode-${collection.id}`}
-			checked={collection.groupItemsByViews}
-			onchange={() => toggleGroupItemsByViewsMode()}
+			id={`collection-${collection.id}-items-only-mode`}
+			checked={collection.itemsOnly}
+			onchange={() => toggleItemsOnlyMode()}
 		/>
 	</Label>
 
-	<Label for={`collection-task-mode-${collection.id}`} compact hoverEffect>
+	<Label for={`collection-${collection.id}-task-mode`} compact hoverEffect>
 		<SquareCheckBig />
 		<span class="grow"> Show items as task </span>
 		<Switch
-			id={`collection-task-mode-${collection.id}`}
+			id={`collection-${collection.id}-task-mode`}
 			checked={collection.isTaskModeEnabled}
 			onchange={() => toggleTaskMode()}
 		/>

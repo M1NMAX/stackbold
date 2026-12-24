@@ -9,7 +9,7 @@ export function preSearchData(data: CollectionWithViews[]) {
 			name: c.name,
 			icon: c.icon,
 			items: [],
-			groupItemsByViews: c.groupItemsByViews,
+			itemsOnly: c.itemsOnly,
 			views: c.views.map((v) => ({ shortId: v.shortId }))
 		}));
 }
@@ -26,7 +26,7 @@ export function applyFilter(data: SearchableCollection[], term: string) {
 
 export function getCollectionPageUrl(collection: CollectionWithViews | SearchableCollection) {
 	const base = `/collections/${collection.id}`;
-	if (!collection.groupItemsByViews) return base;
+	if (!collection.itemsOnly) return base;
 	return `${base}?view=${getCollectionView(collection)}`;
 }
 

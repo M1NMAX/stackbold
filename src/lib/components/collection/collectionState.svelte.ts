@@ -44,7 +44,7 @@ export class CollectionState {
 				updatedAt: new Date(),
 				accessedAt: new Date(),
 				icon: args.icon || DEFAULT_COLLECTION_ICON,
-				groupItemsByViews: args.groupItemsByViews || false,
+				itemsOnly: args.itemsOnly || false,
 				isTaskModeEnabled: args.isTaskModeEnabled || false,
 				description: args.description || '',
 				isPinned: args.isPinned || true,

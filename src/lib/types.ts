@@ -87,7 +87,7 @@ export type SearchableCollection = {
 	id: string;
 	name: string;
 	icon: string;
-	groupItemsByViews: boolean;
+	itemsOnly: boolean;
 	views: { shortId: number }[];
 	items: { id: string; name: string }[];
 };

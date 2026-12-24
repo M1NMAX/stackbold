@@ -45,7 +45,7 @@ const collectionCreateSchema = z.object({
 	name: z.string(),
 	isPinned: z.boolean().optional(),
 	description: z.string().optional(),
-	groupItemsByViews: z.boolean().optional(),
+	itemsOnly: z.boolean().optional(),
 	isTaskModeEnabled: z.boolean().optional(),
 	groupId: z.string().nullable().optional()
 });
@@ -177,7 +177,7 @@ async function searchCollections(searchTerm: string, userId: string) {
 			id: true,
 			name: true,
 			icon: true,
-			groupItemsByViews: true,
+			itemsOnly: true,
 			views: { select: { shortId: true } },
 			items: {
 				where: { name: { contains: escaped, mode: 'insensitive' } },

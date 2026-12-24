@@ -312,9 +312,7 @@
 	icon={collection.icon}
 	title={collection ? collection.name : ''}
 	class={tm(panelState.isOpen && 'w-0 md:w-1/2')}
-	contentClass={tm(
-		collection.groupItemsByViews ? 'md:px-6' : '@container overflow-x-clip px-0 md:px-0'
-	)}
+	contentClass={tm(collection.itemsOnly ? 'md:px-6' : '@container overflow-x-clip px-0 md:px-0')}
 >
 	{#snippet topActions()}
 		<div class="flex justify-end items-center gap-x-1.5">
@@ -336,7 +334,7 @@
 	<div
 		class={tm(
 			'w-full flex items-center gap-x-2 mb-2',
-			collection.groupItemsByViews ? '' : 'max-w-3xl mx-auto px-2 mouse:@xl:px-16'
+			collection.itemsOnly ? '' : 'max-w-3xl mx-auto px-2 mouse:@xl:px-16'
 		)}
 	>
 		<IconPicker name={collection.icon} onIconChange={(icon) => updCollection({ icon })} />
@@ -356,7 +354,7 @@
 		<span class="text-primary"> {renameCollectionError}</span>
 	{/if}
 
-	{#if !collection.groupItemsByViews}
+	{#if !collection.itemsOnly}
 		{#key collection.id}
 			<Editor
 				content={toEditorContent(collection.content)}
@@ -402,7 +400,7 @@
 		{/if}
 	{/if}
 	{#snippet footer()}
-		{#if collection.groupItemsByViews}
+		{#if collection.itemsOnly}
 			<PageFooter class="flex">
 				{#if isNewItemInputVisible}
 					<form onsubmit={handleCreateItem} class="relative w-full">
