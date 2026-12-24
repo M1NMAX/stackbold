@@ -1,11 +1,11 @@
 <script lang="ts">
 	import Copy from '@lucide/svelte/icons/copy';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
-	import Eye from '@lucide/svelte/icons/eye';
-	import EyeOff from '@lucide/svelte/icons/eye-off';
 	import Trash from '@lucide/svelte/icons/trash';
 	import Star from '@lucide/svelte/icons/star';
 	import StarOff from '@lucide/svelte/icons/star-off';
+	import SquareCheckBig from '@lucide/svelte/icons/square-check-big';
+	import Layers from '@lucide/svelte/icons/layers';
 	import type { Collection } from '@prisma/client';
 	import { getDeleteModalState, ModalState } from '$lib/states/index.js';
 	import { getCollectionState } from './index.js';
@@ -13,14 +13,19 @@
 		AdaptiveWrapper,
 		Button,
 		buttonVariants,
-		HSeparator
+		HSeparator,
+		Label,
+		Switch,
+		Tooltip
 	} from '$lib/components/base/index.js';
+	import { Info } from '@lucide/svelte';
 
 	type Props = {
 		collection: Collection;
+		refresh: () => Promise<void>;
 	};
 
-	let { collection }: Props = $props();
+	let { collection, refresh }: Props = $props();
 
 	let wrapper = new ModalState();
 
@@ -40,13 +45,26 @@
 		});
 	}
 
-	async function toggleDescState() {
+	async function toggleItemsOnlyMode() {
+		wrapper.close();
+
+		const itemsOnly = !collection.itemsOnly;
+
+		if (itemsOnly) await refresh();
+		await collectionState.updCollection({
+			id: collection.id,
+			itemsOnly
+		});
+	}
+
+	async function toggleTaskMode() {
 		wrapper.close();
 		await collectionState.updCollection({
 			id: collection.id,
-			isDescHidden: !collection.isDescHidden
+			isTaskModeEnabled: !collection.isTaskModeEnabled
 		});
 	}
+
 	async function deleteCollection() {
 		wrapper.close();
 		deleteModal.open({
@@ -67,6 +85,36 @@
 		<Ellipsis />
 	{/snippet}
 
+	<Tooltip triggerBy={`collection-${collection.id}-item-only-tt`} placement="left">
+		Hide other content and organize items in views
+	</Tooltip>
+	<Label
+		id={`collection-${collection.id}-item-only-tt`}
+		for={`collection-${collection.id}-items-only-mode`}
+		compact
+		hoverEffect
+	>
+		<Layers />
+		<span class="grow"> Show only items </span>
+		<Switch
+			id={`collection-${collection.id}-items-only-mode`}
+			checked={collection.itemsOnly}
+			onchange={() => toggleItemsOnlyMode()}
+		/>
+	</Label>
+
+	<Label for={`collection-${collection.id}-task-mode`} compact hoverEffect>
+		<SquareCheckBig />
+		<span class="grow"> Show items as task </span>
+		<Switch
+			id={`collection-${collection.id}-task-mode`}
+			checked={collection.isTaskModeEnabled}
+			onchange={() => toggleTaskMode()}
+		/>
+	</Label>
+
+	<HSeparator />
+
 	<Button theme="ghost" variant="menu" onclick={() => toggleFavState()}>
 		{#if collection.isPinned}
 			<StarOff />
@@ -74,16 +122,6 @@
 		{:else}
 			<Star />
 			<span> Add to favorites </span>
-		{/if}
-	</Button>
-
-	<Button theme="ghost" variant="menu" onclick={() => toggleDescState()}>
-		{#if collection.isDescHidden}
-			<Eye />
-			<span> Show description </span>
-		{:else}
-			<EyeOff />
-			<span> Hide description </span>
 		{/if}
 	</Button>
 

@@ -17,15 +17,18 @@
 	let pointer = $state(value);
 	const month = $derived(createMonth(pointer, value));
 
-	function previousMonth() {
+	function previousMonth(e: MouseEvent) {
+		e.stopPropagation();
 		pointer = pointer.subtract({ months: 1 });
 	}
 
-	function nextMonth() {
+	function nextMonth(e: MouseEvent) {
+		e.stopPropagation();
 		pointer = pointer.add({ months: 1 });
 	}
 
-	function onClickDay(day: CalendarDate) {
+	function onClickDay(e: MouseEvent, day: CalendarDate) {
+		e.stopPropagation();
 		value = day;
 		onchange?.(value);
 	}
@@ -66,7 +69,7 @@
 			<button
 				type="button"
 				disabled={day.isDisabled}
-				onclick={() => onClickDay(day.date)}
+				onclick={(e) => onClickDay(e, day.date)}
 				class={buttonVariants({
 					theme: 'ghost',
 					variant: 'icon',

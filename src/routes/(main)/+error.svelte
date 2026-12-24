@@ -6,7 +6,7 @@
 <svelte:head>
 	<title>Error - Stackbold</title>
 </svelte:head>
-<PageContainer>
+<PageContainer title="Error">
 	<PageContent class="flex flex-col items-center justify-center">
 		<h1 class="text-3xl font-semibold">{page.status}</h1>
 		{#if page.error}

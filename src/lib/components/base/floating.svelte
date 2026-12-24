@@ -42,7 +42,12 @@
 		}, 0);
 	}
 
-	function hide() {
+	function onclickoutside(e: MouseEvent) {
+		e.stopPropagation();
+		visible = false;
+	}
+
+	function onEscapeKey() {
 		visible = false;
 	}
 
@@ -112,14 +117,18 @@
 </script>
 
 {#if visible}
-	<div role="presentation" class="fixed top-0 start-0 z-50 w-full h-full" onclick={hide}></div>
+	<div
+		role="presentation"
+		class="fixed top-0 start-0 z-50 w-full h-full"
+		onclick={onclickoutside}
+	></div>
 	<div
 		tabindex="-1"
 		role="menu"
 		bind:this={contentEl}
 		transition:transition={params || defaultParams}
 		use:escapeKeydown
-		onescapekey={hide}
+		onescapekey={onEscapeKey}
 		class={tm(
 			'fixed z-50 flex flex-col p-1 min-w-[15rem] rounded-md bg-popover text-popover-foreground border-2 border-secondary shadow-lg',
 			className

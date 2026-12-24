@@ -73,23 +73,40 @@ export const MAX_FILE_SIZE = 20 * 1024 * 1024;
 export const MAX_VISIBLE_FILES = 3;
 export const MAX_FILE_NAME_OVERVIEW_LENGTH = 60;
 
+export const ALLOWED_IMAGES_TYPES = [
+	'image/png',
+	'image/jpeg',
+	'image/gif',
+	'image/webp',
+	'image/svg+xml'
+];
+
+export const ALLOWED_ATTACHMENT_TYPES = [
+	'application/pdf',
+	'text/plain',
+	'application/zip',
+	'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+	'video/mp4',
+	'video/webm',
+	'video/quicktime',
+	'audio/mpeg'
+];
+
 export const DEFAULT_FEEDBACK_ERR_MESSAGE = 'Something went wrong :(, try again';
 export const DEFAULT_COPY_TO_CLIPBOARD_MESSAGE = 'Copied to clipboard';
-export const NAME_FIELD = 'name';
 export const DEFAULT_COLLECTION_SHORT_VIEW_ID = 1;
 export const DEFAULT_COLLECTION_ICON = 'folder';
 export const NEW_COLLECTION_NAME = 'New collection';
 export const NEW_GROUP_NAME = 'New group';
 
 export const APP_BUCKET = 'app';
-export const DEFAULT_PRESIGNED_URL_UPLOAD_DURATION = 60 * 60;
-export const DEFAULT_PRESIGNED_URL_DOWNLOAD_DURATION = 60 * 60;
+export const DEFAULT_PRESIGNED_URL_UPLOAD_DURATION = 5 * 60;
+export const DEFAULT_PRESIGNED_URL_DOWNLOAD_DURATION = 5 * 60;
 
 export const DATABASE_DEGRADED_MS = 200;
 export const STORAGE_DEGRADED_MS = 500;
 
-export const THIRTY_DAY_AGO = 30 * 24 * 60 * 60 * 1000;
-export const SIXTY_DAY_AGO = 30 * 24 * 60 * 60 * 1000;
+export const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 export const LOCALE = 'en-US';
 export const WEEK_DAYS: { [key: number]: string } = {
@@ -103,6 +120,14 @@ export const WEEK_DAYS: { [key: number]: string } = {
 };
 
 export const SCREEN_LG_MEDIA_QUERY = 'min-width: 1024px';
+
+export const IS_DONE_FIELD = 'done';
+export const NAME_FIELD = 'name';
+export const ITEMS_INTERACTIVE_FIELDS = [IS_DONE_FIELD, NAME_FIELD];
+export const ITEMS_INTERACTIVE_FIELDS_TYPES: Record<string, PropertyType> = {
+	[IS_DONE_FIELD]: PropertyType.CHECKBOX,
+	[NAME_FIELD]: PropertyType.TEXT
+};
 
 export const NUMBERICAL_PROPERTY_TYPES: PropertyType[] = [PropertyType.NUMBER];
 
@@ -177,4 +202,9 @@ export const TEMPLATE_CATEGORY_COLORS: Record<TemplateCategory, Color> = {
 	[TemplateCategory.PERSONAL_LIFE]: Color.ORANGE,
 	[TemplateCategory.FINANCE_SHOPPING]: Color.GREEN,
 	[TemplateCategory.HOBBIES_ENTERTAINMENT]: Color.YELLOW
+};
+
+export const DEFAULT_EDITOR_CONTENT = {
+	type: 'doc',
+	content: [{ type: 'paragraph' }]
 };

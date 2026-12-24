@@ -11,17 +11,19 @@ export const load: LayoutServerLoad = async (event) => {
 	const caller = createCaller(await createContext(event));
 
 	const collection = await caller.collections.load(cid);
-	if (!collection) error(404, 'Not found');
+	if (!collection) error(404, 'Collection not found');
 
 	const views = collection.views;
 	if (!viewShortId || !views.some((v) => v.shortId === viewShortId)) viewShortId = views[0].shortId;
 
 	const [properties, items] = await Promise.all([
 		caller.properties.list(cid),
-		caller.items.list({
-			collectionId: cid,
-			viewShortId
-		})
+		!collection.itemsOnly
+			? Promise.resolve([])
+			: caller.items.list({
+					collectionId: cid,
+					viewShortId
+				})
 	]);
 
 	return {

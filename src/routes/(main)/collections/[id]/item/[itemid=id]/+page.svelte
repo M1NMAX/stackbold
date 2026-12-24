@@ -5,11 +5,11 @@
 	import Trash from '@lucide/svelte/icons/trash';
 	import {
 		AdaptiveWrapper,
-		Breadcrumb,
-		BreadcrumbItem,
 		Button,
 		buttonVariants,
-		HSeparator
+		Checkbox,
+		HSeparator,
+		TextareaAutosize
 	} from '$lib/components/base/index.js';
 	import { getItemState } from '$lib/components/item/index.js';
 	import { getDeleteModalState, ModalState } from '$lib/states/index.js';
@@ -18,28 +18,29 @@
 	import {
 		COLLECTION_PAGE_PANEL_CTX_KEY,
 		DEBOUNCE_INTERVAL,
+		IS_DONE_FIELD,
 		MAX_ITEM_NAME_LENGTH,
 		NAME_FIELD
 	} from '$lib/constant/index.js';
 	import type { RouterInputs } from '$lib/trpc/router.js';
 	import debounce from 'debounce';
-	import { getContext } from 'svelte';
+	import { getContext, untrack } from 'svelte';
 	import { getPropertyRefValue, tm } from '$lib/utils/index.js';
 	import type { PropertyRef } from '@prisma/client';
 	import { getViewState } from '$lib/components/view/index.js';
-	import { getCollectionState, getCollectionView } from '$lib/components/collection/index.js';
-	import { autosizeTextarea } from '$lib/actions/index.js';
+	import { getCollectionState } from '$lib/components/collection/index.js';
 
 	let { data } = $props();
 
-	let isReady = $state(false);
 	const collectionState = getCollectionState();
 	const viewState = getViewState();
 	const propertyState = getPropertyState();
 	const itemState = getItemState();
-	const item = $derived(itemState.getItem(data.iid)!);
+	const item = $derived(itemState.getItem(data.itemId) ?? data.item);
 	const collection = $derived(collectionState.getCollection(item.collectionId)!);
 	const view = $derived(viewState.getViewByShortId(viewState.viewShortId)!);
+
+	let isDone = $derived(item.isDone);
 
 	const menuState = new ModalState();
 	const deleteModal = getDeleteModalState();
@@ -66,6 +67,10 @@
 	async function forceItemRename() {
 		if (item.name.trim() !== '') return;
 		await updItem({ name: 'Untitled' });
+	}
+
+	async function toggleIsDone() {
+		await itemState.updItem({ id: item.id, isDone: !item.isDone }, shouldRefresh(IS_DONE_FIELD));
 	}
 
 	async function duplicateItem() {
@@ -100,20 +105,12 @@
 	}
 
 	$effect(() => {
-		if (!data.insidePanel) {
-			isReady = true;
-			return;
-		}
-
-		const timer = setTimeout(() => {
-			isReady = true;
-		}, 100);
-
-		return () => clearTimeout(timer);
+		const loaded = data.item;
+		untrack(() => itemState.ensure(loaded));
 	});
 </script>
 
-<PageContainer title={item ? item.name : ''} sidebar={!data.insidePanel}>
+<PageContainer initialHeading={false} title={item ? item.name : ''}>
 	{#snippet topActions()}
 		{#if data.insidePanel}
 			<Button theme="secondary" variant="icon" onclick={() => goBack()}>
@@ -124,45 +121,39 @@
 		{/if}
 	{/snippet}
 
-	{#snippet breadcrumbs()}
-		{#if !data.insidePanel}
-			<Breadcrumb class="hidden lg:flex">
-				<BreadcrumbItem icon="collections" name="Collections" link="/collections" />
-				<BreadcrumbItem
-					icon={collection.icon}
-					name={collection.name}
-					link={`/collections/${collection.id}?view=${getCollectionView(collection)}`}
-				/>
-				<BreadcrumbItem icon="item" name={item.name} last />
-			</Breadcrumb>
+	<div class="w-full flex">
+		{#if collection.isTaskModeEnabled}
+			<div class="mt-1">
+				<Checkbox checked={isDone} onchange={() => toggleIsDone()} size="xl" />
+			</div>
 		{/if}
-	{/snippet}
 
-	{#snippet actionsRow()}
-		{#key isReady}
-			<textarea
-    			{@attach autosizeTextarea(`item-${item.id}-name`)}
-				name="name"
-				value={item.name}
-				oninput={handleUpdItemName}
-				spellcheck={false}
-				maxlength={MAX_ITEM_NAME_LENGTH}
-				placeholder="Name"
-				class="textarea ghost xl"
-			></textarea>
-		{/key}
-	{/snippet}
+		<TextareaAutosize
+			name="name"
+			value={item.name}
+			oninput={handleUpdItemName}
+			spellcheck={false}
+			maxlength={MAX_ITEM_NAME_LENGTH}
+			placeholder="Name"
+			class={tm(
+				'py-0',
+				collection.isTaskModeEnabled &&
+					isDone &&
+					'text-muted-foreground line-through decoration-primary decoration-2'
+			)}
+			ghost
+			large
+		/>
+	</div>
 
-	{#key isReady}
-		{#each propertyState.properties as property}
-			<PropertyInput
-				{property}
-				value={getPropertyRefValue(item.properties, property.id)}
-				onchange={(value) => updPropertyRef({ id: property.id, value })}
-				itemId={item.id}
-			/>
-		{/each}
-	{/key}
+	{#each propertyState.properties as property}
+		<PropertyInput
+			{property}
+			value={getPropertyRefValue(item.properties, property.id)}
+			onchange={(value) => updPropertyRef({ id: property.id, value })}
+			itemId={item.id}
+		/>
+	{/each}
 
 	{#snippet footer()}
 		{#if data.insidePanel}

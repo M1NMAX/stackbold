@@ -11,10 +11,11 @@
 		HSeparator
 	} from '$lib/components/base/index.js';
 	import {
+		ALLOWED_ATTACHMENT_TYPES,
+		ALLOWED_IMAGES_TYPES,
 		DEFAULT_STRING_DELIMITER,
 		FILE_ICONS,
 		MAX_FILE_NAME_OVERVIEW_LENGTH,
-		MAX_FILE_SIZE,
 		MAX_PROPERTY_FILE_COUNT,
 		MAX_VISIBLE_FILES
 	} from '$lib/constant/index.js';
@@ -23,15 +24,14 @@
 	import { getToastState, ModalState } from '$lib/states/index.js';
 	import {
 		extractFilenameFromUrl,
-		isAudioFile,
-		isImageFile,
-		isVideoFile,
+		getIconKey,
 		joinFilesName,
 		separateMultiselectOptions,
 		tm,
 		truncateTextMiddle,
 		uploadFileToUrl,
-		useId
+		useId,
+		validateFile
 	} from '$lib/utils/index.js';
 	import { getItemState } from '$lib/components/item/index.js';
 
@@ -52,7 +52,8 @@
 	const itemState = getItemState();
 	const toastState = getToastState();
 
-	function onclickAddFile() {
+	function onclickAddFile(e: MouseEvent) {
+		e.stopPropagation();
 		if (!input) return;
 		input.click();
 	}
@@ -65,8 +66,9 @@
 		try {
 			const file = input.files[0];
 
-			if (file.size >= MAX_FILE_SIZE) {
-				toastState.error(`File ${file.name} exceeds the allowed size limit`);
+			const err = validateFile(file);
+			if (err) {
+				toastState.error(err);
 				return;
 			}
 
@@ -89,7 +91,8 @@
 		}
 	}
 
-	async function onclickDownload() {
+	async function onclickDownload(e: MouseEvent) {
+		e.stopPropagation();
 		if (!selected) return;
 		const tid = toastState.loading('Downloading file...');
 
@@ -111,7 +114,8 @@
 		}
 	}
 
-	async function onclickDelete() {
+	async function onclickDelete(e: MouseEvent) {
+		e.stopPropagation();
 		if (!selected) return;
 		const tid = toastState.loading('Deleting file...');
 
@@ -127,11 +131,19 @@
 			toastState.remove(tid);
 		}
 	}
-	function getIconKey(filename: string) {
-		if (isImageFile(filename)) return 'image';
-		else if (isVideoFile(filename)) return 'video';
-		else if (isAudioFile(filename)) return 'audio';
-		else return 'text';
+
+	function selectFile(e: MouseEvent, file: string) {
+		e.stopPropagation();
+		selected = file;
+	}
+
+	function onclickBack(e: MouseEvent) {
+		e.stopPropagation();
+		selected = null;
+	}
+
+	function onclickFileInput(e: MouseEvent) {
+		e.stopPropagation();
 	}
 
 	$effect(() => {
@@ -180,8 +192,8 @@
 
 {#snippet content()}
 	{#if selected}
-		<div class="w-full flex items-center gap-x-1">
-			<Button theme="ghost" variant="cicon" onclick={() => (selected = null)}>
+		<div class="w-full flex items-start gap-x-1">
+			<Button theme="ghost" variant="cicon" onclick={onclickBack}>
 				<ChevronLeft />
 			</Button>
 			<span class="grow pr-4 py-1 font-semibold text-sm text-center md:text-left">
@@ -200,7 +212,7 @@
 	{:else}
 		{#if value}
 			{#each files as file (file)}
-				<Button theme="ghost" variant="menu" onclick={() => (selected = file)}>
+				<Button theme="ghost" variant="menu" onclick={(e) => selectFile(e, file)}>
 					{@render icon(file)}
 					<span class="grow text-start overflow-hidden whitespace-nowrap text-ellipsis">
 						{file}
@@ -210,7 +222,15 @@
 			<HSeparator />
 		{/if}
 
-		<input bind:this={input} onchange={handleFileChange} type="file" name="file" class="hidden" />
+		<input
+			bind:this={input}
+			onchange={handleFileChange}
+			onclick={onclickFileInput}
+			accept={[...ALLOWED_IMAGES_TYPES, ...ALLOWED_ATTACHMENT_TYPES].join(',')}
+			type="file"
+			name="file"
+			class="hidden"
+		/>
 		<Button
 			theme="ghost"
 			variant="menu"

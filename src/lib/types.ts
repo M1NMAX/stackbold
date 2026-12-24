@@ -87,6 +87,7 @@ export type SearchableCollection = {
 	id: string;
 	name: string;
 	icon: string;
+	itemsOnly: boolean;
 	views: { shortId: number }[];
 	items: { id: string; name: string }[];
 };
@@ -105,10 +106,6 @@ export type PropertyWithOptions = Property & {
 };
 
 export type OnChangeFn<T> = (value: T) => void;
-
-export type ClickItemEvent = MouseEvent & {
-	currentTarget: EventTarget & HTMLDivElement;
-};
 
 export type ItemsGroup = Record<string, Item[]>;
 
