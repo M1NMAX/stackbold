@@ -9,6 +9,8 @@ import type {
 	TransitionConfig
 } from 'svelte/transition';
 import type { HEALTH_STATUS } from './constant';
+import type { editorContentSchema } from './schema';
+import type z from 'zod';
 
 export type Nullable<T> = T | null;
 
@@ -127,3 +129,17 @@ export type ServiceHealth = {
 	latency: number;
 	error?: string;
 };
+
+export type TiptapMark = {
+	type: string;
+	attrs?: Record<string, any>;
+};
+
+export type TiptapNode = {
+	type: string;
+	attrs?: Record<string, any>;
+	content?: TiptapNode[];
+	marks?: TiptapMark[];
+	text?: string;
+};
+export type EditorContent = z.infer<typeof editorContentSchema>;

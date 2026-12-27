@@ -21,7 +21,6 @@
 	import {
 		COLLECTION_PAGE_PANEL_CTX_KEY,
 		DEBOUNCE_INTERVAL,
-		DEFAULT_EDITOR_CONTENT,
 		MAX_COLLECTION_NAME_LENGTH,
 		SCREEN_LG_MEDIA_QUERY
 	} from '$lib/constant/index.js';
@@ -31,12 +30,13 @@
 	import StructurePage from './structure/+page.svelte';
 	import { getContext, onMount, tick } from 'svelte';
 	import { escapeKeydown } from '$lib/actions/index.js';
-	import { getNameSchema, type Content } from '$lib/schema';
+	import { editorContentSchema, getNameSchema } from '$lib/schema';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { ViewSettingsMenu, getViewState } from '$lib/components/view/index.js';
-	import { Editor } from '$lib/components/editor';
-	import type { JSONContent } from '@tiptap/core';
-	import { ITEM_NODE_NAME } from '$lib/components/editor/extensions';
+	import { Editor, ITEM_NODE_NAME } from '$lib/components/editor/index.js';
+	import type { EditorContent } from '$lib/types';
+
+	type PanelContentType = 'item' | 'structure' | null;
 
 	let { data } = $props();
 
@@ -61,8 +61,6 @@
 	let renameCollectionError = $state<string | null>(null);
 
 	let isNewItemInputVisible = $state(false);
-
-	type PanelContentType = 'item' | 'structure' | null;
 
 	let panelContentType = $state<PanelContentType>(null);
 	const panelState = getContext<ModalState>(COLLECTION_PAGE_PANEL_CTX_KEY);
@@ -91,15 +89,19 @@
 		updCollectionDebounced({ name: targetEl.value });
 	}
 
-	async function handleCreateItem(e: SubmitEvent & { currentTarget: HTMLFormElement }) {
+	async function handleCreateItem(e: SubmitEvent) {
 		e.preventDefault();
-
 		if (itemName.trim() === '') return;
 
-		await itemState.createItem({
+		const id = await itemState.createItem({
 			name: itemName,
 			collectionId: collection.id
 		});
+
+		if (!id) return;
+		collection.content = appendItemToCollectionContent(id);
+		saveContentDebounced({ content: collection.content as EditorContent });
+
 		itemName = '';
 	}
 
@@ -150,9 +152,52 @@
 		await clickItem(id);
 	}
 
+	// View
+	const VIEW_STORAGE_KEY = $derived(`collection-${collection.id}-view`);
+	async function onViewChange(value: string) {
+		const viewShortId = +value;
+
+		if (panelState.isOpen) {
+			await new Promise<void>((resolve) => {
+				const handleNavigation = () => {
+					window.removeEventListener('popstate', handleNavigation);
+					resolve();
+				};
+				window.addEventListener('popstate', handleNavigation);
+				panelState.close();
+				history.back();
+			});
+		}
+
+		localStorage.setItem(VIEW_STORAGE_KEY, JSON.stringify(viewShortId));
+
+		const url = new URL(page.url);
+		url.searchParams.set('view', value);
+		await goto(url, { noScroll: true, keepFocus: true });
+
+		await itemState.refresh(viewShortId);
+		viewState.viewShortId = viewShortId;
+		itemState.viewShortId = viewShortId;
+	}
+
+	async function onModeChange(itemsOnly: boolean) {
+		let content: EditorContent | undefined = undefined;
+
+		if (itemsOnly) {
+			await itemState.refresh(viewState.viewShortId);
+			content = editorContentSchema.parse(collection.content);
+		}
+
+		await collectionState.updCollection({
+			id: collection.id,
+			itemsOnly,
+			...(content !== undefined && { content })
+		});
+	}
+
 	//Editor
 	async function handleEditorCreateItem() {
-		return await itemState.createItem({ name: '', collectionId: collection.id }, false);
+		return await itemState.createItem({ name: '', collectionId: collection.id });
 	}
 
 	async function handleEditorDeleteItem(id: string) {
@@ -164,14 +209,6 @@
 	}
 
 	const saveContentDebounced = debounce(saveContent, DEBOUNCE_INTERVAL);
-
-	function appendItemToContent(id: string) {
-		const base = toEditorContent(collection.content) ?? DEFAULT_EDITOR_CONTENT;
-		const content = base.content ?? [];
-
-		// const already = JSON.stringify(content).includes(`"itemId":"${id}"`);
-		return { ...base, content: [...content, { type: ITEM_NODE_NAME, attrs: { id } }] };
-	}
 
 	async function handleEditorUploadAttachment(file: File) {
 		const uploadUrl = await collectionState.getAttachmentUploadUrl({
@@ -229,36 +266,15 @@
 		toastState.error(err);
 	}
 
-	// View
-	const VIEW_STORAGE_KEY = $derived(`collection-${collection.id}-view`);
-	async function onViewChange(value: string) {
-		const viewShortId = +value;
+	function appendItemToCollectionContent(id: string) {
+		const base = editorContentSchema.parse(collection.content);
+		const content = [...(base.content ?? [])];
 
-		if (panelState.isOpen) {
-			await new Promise<void>((resolve) => {
-				const handleNavigation = () => {
-					window.removeEventListener('popstate', handleNavigation);
-					resolve();
-				};
-				window.addEventListener('popstate', handleNavigation);
-				panelState.close();
-				history.back();
-			});
-		}
+		const last = content.at(-1);
+		if (last?.type === 'paragraph' && !last.content?.length) content.pop();
 
-		localStorage.setItem(VIEW_STORAGE_KEY, JSON.stringify(viewShortId));
-
-		const url = new URL(page.url);
-		url.searchParams.set('view', value);
-		await goto(url, { noScroll: true, keepFocus: true });
-
-		await itemState.refresh(viewShortId);
-		viewState.viewShortId = viewShortId;
-		itemState.viewShortId = viewShortId;
-	}
-
-	async function refreshCollection() {
-		await itemState.refresh(viewState.viewShortId);
+		content.push({ type: ITEM_NODE_NAME, attrs: { id } });
+		return { ...base, content };
 	}
 
 	function isCollectionEmpty() {
@@ -268,13 +284,6 @@
 	function shouldCleanNewItemInput() {
 		if (itemName.trim() !== '') return;
 		isNewItemInputVisible = false;
-	}
-
-	function toEditorContent(value: unknown) {
-		if (value && typeof value === 'object' && !Array.isArray(value) && 'type' in value) {
-			return value as JSONContent;
-		}
-		return DEFAULT_EDITOR_CONTENT as JSONContent;
 	}
 
 	$effect(() => {
@@ -327,7 +336,7 @@
 			<Tooltip triggerBy={`collection-${collection.id}-struct-btn`} align="end" placement="bottom">
 				Collection structure
 			</Tooltip>
-			<CollectionMenu {collection} refresh={() => refreshCollection()} />
+			<CollectionMenu {collection} {onModeChange} />
 		</div>
 	{/snippet}
 
@@ -357,8 +366,8 @@
 	{#if !collection.itemsOnly}
 		{#key collection.id}
 			<Editor
-				content={toEditorContent(collection.content)}
-				onUpdate={(content) => saveContentDebounced({ content: content as Content })}
+				content={editorContentSchema.parse(collection.content)}
+				onUpdate={(content) => saveContentDebounced({ content: content as EditorContent })}
 				onUploadFile={handleEditorUploadAttachment}
 				onDownloadFile={handleEditorDownloadAttachment}
 				onDeleteFile={handleEditorDeleteAttachment}

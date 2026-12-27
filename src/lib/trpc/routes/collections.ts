@@ -25,7 +25,7 @@ import {
 	removeObjects
 } from '$lib/server/minio';
 import type { PropertiesSnapshot, PropertyWithOptions } from '$lib/types.js';
-import { contentSchema } from '$lib/schema';
+import { editorContentSchema } from '$lib/schema';
 import { randomUUID } from 'crypto';
 
 type PMNode = {
@@ -51,12 +51,12 @@ const collectionCreateSchema = z.object({
 });
 
 const collectionUpdateSchema = collectionCreateSchema
-	.extend({ id: z.string() })
+	.extend({ id: z.string(), content: editorContentSchema.optional() })
 	.partial({ name: true });
 
 const collectionSaveContentSchema = z.object({
 	id: z.string(),
-	content: contentSchema
+	content: editorContentSchema
 });
 
 const attachmentUploadUrlSchema = z.object({

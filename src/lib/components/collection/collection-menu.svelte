@@ -18,14 +18,13 @@
 		Switch,
 		Tooltip
 	} from '$lib/components/base/index.js';
-	import { Info } from '@lucide/svelte';
 
 	type Props = {
 		collection: Collection;
-		refresh: () => Promise<void>;
+		onModeChange: (isItemsOnly: boolean) => Promise<void>;
 	};
 
-	let { collection, refresh }: Props = $props();
+	let { collection, onModeChange }: Props = $props();
 
 	let wrapper = new ModalState();
 
@@ -47,14 +46,7 @@
 
 	async function toggleItemsOnlyMode() {
 		wrapper.close();
-
-		const itemsOnly = !collection.itemsOnly;
-
-		if (itemsOnly) await refresh();
-		await collectionState.updCollection({
-			id: collection.id,
-			itemsOnly
-		});
+		await onModeChange(!collection.itemsOnly);
 	}
 
 	async function toggleTaskMode() {

@@ -1,5 +1,6 @@
 import { Role } from '@prisma/client';
 import { z } from 'zod';
+import type { TiptapMark, TiptapNode } from './types';
 
 export const updNameSchema = z.object({
 	name: z
@@ -55,12 +56,12 @@ export const createUserSchema = passwordSchema.extend({
 	role: z.enum(Role).optional()
 });
 
-const tiptapMark: z.ZodType<any> = z.object({
+const tiptapMark: z.ZodType<TiptapMark, TiptapMark> = z.object({
 	type: z.string(),
 	attrs: z.record(z.string(), z.any()).optional()
 });
 
-const tiptapNode: z.ZodType<any> = z.lazy(() =>
+const tiptapNode: z.ZodType<TiptapNode, TiptapNode> = z.lazy(() =>
 	z.object({
 		type: z.string(),
 		attrs: z.record(z.string(), z.any()).optional(),
@@ -70,12 +71,10 @@ const tiptapNode: z.ZodType<any> = z.lazy(() =>
 	})
 );
 
-export const contentSchema = z.object({
+export const editorContentSchema = z.object({
 	type: z.literal('doc'),
 	content: z.array(tiptapNode).optional()
 });
-
-export type Content = z.infer<typeof contentSchema>;
 
 export function getNameSchema({
 	min = 1,
