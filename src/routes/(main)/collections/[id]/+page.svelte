@@ -99,9 +99,7 @@
 		});
 
 		if (!id) return;
-		collection.content = appendItemToCollectionContent(id);
-		saveContentDebounced({ content: collection.content as EditorContent });
-
+		await updCollection({ content: editorContentSchema.parse(appendItemToCollectionContent(id)) });
 		itemName = '';
 	}
 
@@ -188,8 +186,7 @@
 			content = editorContentSchema.parse(collection.content);
 		}
 
-		await collectionState.updCollection({
-			id: collection.id,
+		await updCollection({
 			itemsOnly,
 			...(content !== undefined && { content })
 		});
@@ -203,12 +200,6 @@
 	async function handleEditorDeleteItem(id: string) {
 		return await itemState.deleteItem(id);
 	}
-
-	async function saveContent(args: Omit<RouterInputs['collections']['saveContent'], 'id'>) {
-		await collectionState.saveContent({ ...args, id: collection.id });
-	}
-
-	const saveContentDebounced = debounce(saveContent, DEBOUNCE_INTERVAL);
 
 	async function handleEditorUploadAttachment(file: File) {
 		const uploadUrl = await collectionState.getAttachmentUploadUrl({
@@ -367,7 +358,8 @@
 		{#key collection.id}
 			<Editor
 				content={editorContentSchema.parse(collection.content)}
-				onUpdate={(content) => saveContentDebounced({ content: content as EditorContent })}
+				onUpdate={(content) =>
+					updCollectionDebounced({ content: editorContentSchema.parse(content) })}
 				onUploadFile={handleEditorUploadAttachment}
 				onDownloadFile={handleEditorDownloadAttachment}
 				onDeleteFile={handleEditorDeleteAttachment}

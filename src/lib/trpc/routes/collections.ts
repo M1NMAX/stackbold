@@ -47,17 +47,13 @@ const collectionCreateSchema = z.object({
 	description: z.string().optional(),
 	itemsOnly: z.boolean().optional(),
 	isTaskModeEnabled: z.boolean().optional(),
+	content: editorContentSchema.optional(),
 	groupId: z.string().nullable().optional()
 });
 
 const collectionUpdateSchema = collectionCreateSchema
-	.extend({ id: z.string(), content: editorContentSchema.optional() })
+	.extend({ id: z.string() })
 	.partial({ name: true });
-
-const collectionSaveContentSchema = z.object({
-	id: z.string(),
-	content: editorContentSchema
-});
 
 const attachmentUploadUrlSchema = z.object({
 	collectionId: z.string(),
@@ -104,10 +100,6 @@ export const collections = createTRPCRouter({
 	update: protectedProcedure
 		.input(collectionUpdateSchema)
 		.mutation(async ({ input, ctx }) => await updateCollection(input, ctx.userId)),
-
-	saveContent: protectedProcedure
-		.input(collectionSaveContentSchema)
-		.mutation(async ({ input, ctx }) => await saveContent(input, ctx.userId)),
 
 	delete: protectedProcedure
 		.input(z.string())
@@ -156,10 +148,26 @@ async function loadCollection(id: string, userId: string) {
 }
 
 async function updateCollection(args: z.infer<typeof collectionUpdateSchema>, userId: string) {
-	const { id, ...rest } = args;
+	const { id, ...data } = args;
 	await canAccessCollection(id, userId);
 
-	return await prisma.collection.update({ where: { id }, data: { ...rest } });
+	const updQuery = prisma.collection.update({ where: { id }, data });
+	if (data.content === undefined) return await updQuery;
+
+	const referencedKeys = extractAttachmentKeys(data.content);
+
+	const [collection] = await prisma.$transaction([
+		updQuery,
+		prisma.collectionAttachment.updateMany({
+			where: { collectionId: id, key: { in: referencedKeys } },
+			data: { orphanedAt: null }
+		}),
+		prisma.collectionAttachment.updateMany({
+			where: { collectionId: id, key: { notIn: referencedKeys } },
+			data: { orphanedAt: new Date() }
+		})
+	]);
+	return collection;
 }
 
 async function searchCollections(searchTerm: string, userId: string) {
@@ -352,30 +360,6 @@ function mapPropertyData(property: PropertyWithOptions) {
 		...base,
 		options: { create: [...optionData] }
 	};
-}
-
-async function saveContent(args: z.infer<typeof collectionSaveContentSchema>, userId: string) {
-	const { id, content } = args;
-	await canAccessCollection(id, userId);
-
-	const referencedKeys = extractAttachmentKeys(content);
-
-	await prisma.$transaction([
-		prisma.collection.update({
-			where: { id },
-			data: { content }
-		}),
-
-		prisma.collectionAttachment.updateMany({
-			where: { collectionId: id, key: { in: referencedKeys } },
-			data: { orphanedAt: null }
-		}),
-
-		prisma.collectionAttachment.updateMany({
-			where: { collectionId: id, key: { notIn: referencedKeys } },
-			data: { orphanedAt: new Date() }
-		})
-	]);
 }
 
 function extractAttachmentKeys(doc: PMNode): string[] {

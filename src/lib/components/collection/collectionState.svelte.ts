@@ -148,14 +148,6 @@ export class CollectionState {
 		}
 	}
 
-	async saveContent(args: RouterInputs['collections']['saveContent']) {
-		try {
-			await trpc().collections.saveContent.mutate({ ...args });
-		} catch (error) {
-			this.#toastState.error(getTRPCErrorMsg(error));
-		}
-	}
-
 	async getAttachmentUploadUrl(args: RouterInputs['collections']['attachmentUploadUrl']) {
 		try {
 			return await trpc().collections.attachmentUploadUrl.mutate({ ...args });
