@@ -42,12 +42,13 @@
 		Button,
 		Calendar,
 		HSeparator,
+		Checkbox,
 		Select,
-		Tooltip
+		Tooltip,
+		TextareaAutosize
 	} from '$lib/components/base/index.js';
 	import { tick } from 'svelte';
 	import type { PropertyWithOptions } from '$lib/types.js';
-	import { autosizeTextarea } from '$lib/actions/index.js';
 
 	type Props = {
 		view: View;
@@ -80,7 +81,7 @@
 		await updPropertyRefDebounced(value);
 	}
 
-	async function handleCheckbox(e: Event) {
+	async function handleCheckboxChange(e: Event) {
 		const targetEl = e.target as HTMLInputElement;
 		if (targetEl.type !== 'checkbox') return;
 
@@ -141,7 +142,8 @@
 		);
 	}
 
-	function copyUrl() {
+	function onclickCopyUrl(e: MouseEvent) {
+		e.stopPropagation();
 		if (!PROPERTIES_THAT_USE_INPUT.includes(property.type) && !value) return;
 		navigator.clipboard.writeText(value);
 		toastState.success(DEFAULT_COPY_TO_CLIPBOARD_MESSAGE);
@@ -172,15 +174,19 @@
 {:else if property.type === PropertyType.CHECKBOX}
 	<label
 		class={tm(
-			'flex justify-center',
-			!isTableView() &&
-				'inline-flex items-center justify-center gap-x-1.5 py-0.5 px-1 rounded-md text-sm font-semibold',
-			!isTableView() && THEME_COLORS[Color.GRAY]
+			'h-6 lg:h-5 flex items-center',
+			!isTableView()
+				? `w-fit inline-flex items-center gap-x-1 py-0.5 px-1 rounded-sm text-sm font-semibold ${THEME_COLORS[Color.SLATE]}`
+				: ''
 		)}
 	>
-		<input type="checkbox" class="checkbox" checked={value === 'true'} onchange={handleCheckbox} />
-
-		<span class={tm('font-semibold', isTableView() && 'sr-only')}>{property.name} </span>
+		<Checkbox
+			size={isTableView() ? 'lg' : 'md'}
+			checked={value == 'true'}
+			onchange={handleCheckboxChange}
+			onclick={(e) => e.stopPropagation()}
+		/>
+		<span class={tm('font-semibold', isTableView() ? 'sr-only' : '')}>{property.name} </span>
 	</label>
 {:else if property.type === PropertyType.SELECT && shouldShowTrigger()}
 	<Select
@@ -280,8 +286,7 @@
 
 		<label for={property.id} class={labelClass}> {property.name} </label>
 
-		<textarea
-    		{@attach autosizeTextarea(property.id)}
+		<TextareaAutosize
 			{value}
 			id={property.id}
 			name={property.name}
@@ -289,8 +294,9 @@
 			maxlength={MAX_PROPERTY_TEXT_LENGTH}
 			oninput={handleOnInput}
 			onkeypress={handleEnterKeypress}
-			class="textarea ghost"
-		></textarea>
+			class="p-0"
+			ghost
+		/>
 	</AdaptiveWrapper>
 {:else if property.type === PropertyType.NUMBER && shouldShowTrigger()}
 	<AdaptiveWrapper bind:open={wrapperState.isOpen} floatingAlign="start" triggerClass={buttonClass}>
@@ -317,6 +323,7 @@
 		/>
 	</AdaptiveWrapper>
 {:else if property.type === PropertyType.URL && shouldShowTrigger()}
+	{@const copyBtnTooltipId = useId(`select-trigger-${property.id}-value-${item.id}`)}
 	{@const content = truncateDomain(value, MAX_PROPERTY_LINK_OVERVIEW_LENGTH)}
 	<AdaptiveWrapper
 		bind:open={wrapperState.isOpen}
@@ -327,45 +334,36 @@
 			value && value.length < MAX_PROPERTY_LINK_OVERVIEW_LENGTH && 'max-w-xs'
 		)}
 	>
-		{#snippet customTrigger({ id, toggle })}
-			{@const copyBtnTooltipId = useId(`select-trigger-${property.id}-value-${item.id}`)}
-
-			<div class={tm(buttonClass, 'flex items-center px-1')}>
-				<button
-					{id}
-					onclick={() => toggle()}
-					class={tm('w-full flex justify-start', value ? '' : 'h-full')}
-				>
-					{content}
-				</button>
-				{#if value}
-					{#if !isTableView()}
-						<span class="h-3 w-[1px] ml-2 bg-secondary-foreground"> </span>
-					{/if}
-
-					<button id={copyBtnTooltipId} onclick={copyUrl} class="ml-2">
-						<Copy class="size-4" />
-					</button>
-					<Tooltip triggerBy={copyBtnTooltipId}>Copy</Tooltip>
-				{/if}
-			</div>
-
-			{@render tooltipContent(id)}
+		{#snippet trigger()}
+			{@render tooltipWrapper(content, true, !isTableView())}
 		{/snippet}
 
 		<label for={property.id} class={labelClass}>
 			{property.name}
 		</label>
 
-		<input
-			id={property.id}
-			name={property.name}
-			placeholder="Empty"
-			class="input ghost"
-			type="url"
-			{value}
-			oninput={handleOnInput}
-		/>
+		<div class="flex items-center justify-between">
+			<input
+				id={property.id}
+				name={property.name}
+				placeholder="Empty"
+				class="input ghost"
+				type="url"
+				{value}
+				oninput={handleOnInput}
+			/>
+
+			<Button
+				id={copyBtnTooltipId}
+				onclick={onclickCopyUrl}
+				theme="ghost"
+				variant="cicon"
+				class="lg:size-7"
+			>
+				<Copy />
+			</Button>
+			<Tooltip triggerBy={copyBtnTooltipId}>Copy</Tooltip>
+		</div>
 	</AdaptiveWrapper>
 {:else if shouldShowTrigger()}
 	<AdaptiveWrapper bind:open={wrapperState.isOpen} floatingAlign="start" triggerClass={buttonClass}>

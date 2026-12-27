@@ -36,6 +36,11 @@
 		if (open) open = false;
 		open = true;
 	}
+
+	function onclick(e: MouseEvent) {
+		e.stopPropagation();
+		toggle();
+	}
 </script>
 
 {#if customTrigger}
@@ -44,7 +49,7 @@
 	<button
 		{id}
 		type="button"
-		onclick={toggle}
+		{onclick}
 		class={buttonVariants({ theme: 'ghost', class: triggerClass })}
 	>
 		{#if trigger}

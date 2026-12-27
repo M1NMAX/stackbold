@@ -1,6 +1,6 @@
 // See https://kit.svelte.dev/docs/types#app
 
-import type { Collection, Session } from '@prisma/client';
+import type { Collection, Item, Session } from '@prisma/client';
 import type { User } from '$lib/server/user.js';
 
 // for information about these interfaces
@@ -16,7 +16,8 @@ declare global {
 		}
 		// interface PageData {}
 		interface PageState {
-			iid?: string;
+			itemId?: string;
+			item?: Item;
 			cid?: string;
 			insidePanel?: boolean;
 			template?: Collection;

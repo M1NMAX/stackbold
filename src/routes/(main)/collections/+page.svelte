@@ -5,7 +5,7 @@
 	import { SortMenu } from '$lib/components/view/index.js';
 	import type { Collection } from '@prisma/client';
 	import { CollectionOverview, getCollectionState } from '$lib/components/collection/index.js';
-	import { DEFAULT_SORT_OPTIONS, NEW_COLLECTION_NAME, PAGE_ICONS } from '$lib/constant/index.js';
+	import { DEFAULT_SORT_OPTIONS, NEW_COLLECTION_NAME } from '$lib/constant/index.js';
 	import { Button, Empty, ExpandableSearchInput, VSelector } from '$lib/components/base/index.js';
 
 	const TAB_OPTIONS = [
@@ -47,35 +47,18 @@
 	});
 </script>
 
-<PageContainer icon="collections" title="Collections" isBase>
-	{#snippet topActions()}
-		<Button
-			theme="secondary"
-			variant="icon"
-			class="flex lg:hidden"
-			onclick={() => createCollection()}
-		>
-			<Plus />
-		</Button>
-	{/snippet}
-	{#snippet actionsRow()}
-		{@const Icon = PAGE_ICONS['collections']}
-		<Icon />
-
-		<h1 class="grow text-2xl font-semibold">Collections</h1>
-
-		<Button class="hidden md:flex" onclick={() => createCollection()}>
-			<Plus />
-			<span> New collection </span>
-		</Button>
-	{/snippet}
-
+<PageContainer title="Collections" isBase>
 	<div class="w-full flex justify-between gap-x-1 lg:gap-x-1.5">
 		<VSelector value={tab} options={TAB_OPTIONS} onchange={(v) => (tab = v)}></VSelector>
 
 		<div class="flex items-center gap-x-1 lg:gap-x-1.5">
 			<ExpandableSearchInput placeholder="Find collection" bind:value={search} />
 			<SortMenu options={sortOptions} bind:value={sort} />
+
+			<Button onclick={() => createCollection()}>
+				<Plus />
+				<span class="hidden md:block"> New </span>
+			</Button>
 		</div>
 	</div>
 

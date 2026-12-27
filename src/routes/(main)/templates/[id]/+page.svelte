@@ -42,7 +42,7 @@
 	}
 </script>
 
-<PageContainer icon={template.icon} title={template.name} sidebar={!data.insidePanel}>
+<PageContainer icon={template.icon} title={template.name}>
 	{#snippet topActions()}
 		{#if data.insidePanel}
 			<Button theme="secondary" variant="icon" onclick={() => goBack()}>
@@ -51,14 +51,6 @@
 		{/if}
 	{/snippet}
 
-	{#snippet breadcrumbs()}
-		{#if !data.insidePanel}
-			<Breadcrumb class="hidden lg:flex lg:grow">
-				<BreadcrumbItem icon="templates" name="Templates" link="/templates" />
-				<BreadcrumbItem icon={template.icon} name={template.name} last />
-			</Breadcrumb>
-		{/if}
-	{/snippet}
 	<p>
 		{template.description}
 	</p>

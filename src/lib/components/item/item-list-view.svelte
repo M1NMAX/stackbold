@@ -8,10 +8,11 @@
 	type Props = {
 		view: View;
 		items: Item[];
+		isTaskModeEnabled: boolean;
 		clickOpenItem: (id: string) => void;
 	};
 
-	let { view, items, clickOpenItem }: Props = $props();
+	let { view, items, isTaskModeEnabled, clickOpenItem }: Props = $props();
 	let multiplier = $state(1);
 	const renderLimit = $derived(ITEMS_CHUNK_SIZE * multiplier);
 </script>
@@ -21,7 +22,7 @@
 {:else}
 	<div class="h-full space-y-2 grow">
 		{#each items.slice(0, renderLimit) as item (item.id)}
-			<ItemCard {item} {view} {clickOpenItem} />
+			<ItemCard {item} {view} {isTaskModeEnabled} {clickOpenItem} />
 		{/each}
 
 		{#if items.length > renderLimit}

@@ -1,3 +1,4 @@
+import { DEFAULT_COLLECTION_SHORT_VIEW_ID } from '$lib/constant';
 import type { CollectionWithViews, SearchableCollection } from '$lib/types';
 
 export function preSearchData(data: CollectionWithViews[]) {
@@ -8,6 +9,7 @@ export function preSearchData(data: CollectionWithViews[]) {
 			name: c.name,
 			icon: c.icon,
 			items: [],
+			itemsOnly: c.itemsOnly,
 			views: c.views.map((v) => ({ shortId: v.shortId }))
 		}));
 }
@@ -20,4 +22,25 @@ export function applyFilter(data: SearchableCollection[], term: string) {
 			...e,
 			items: pattern.test(e.name) ? e.items : e.items.filter((i) => pattern.test(i.name))
 		}));
+}
+
+export function getCollectionPageUrl(collection: CollectionWithViews | SearchableCollection) {
+	const base = `/collections/${collection.id}`;
+	if (!collection.itemsOnly) return base;
+	return `${base}?view=${getCollectionView(collection)}`;
+}
+
+function getCollectionView(collection: CollectionWithViews | SearchableCollection) {
+	if (typeof window === 'undefined') return DEFAULT_COLLECTION_SHORT_VIEW_ID;
+
+	const key = `collection-${collection.id}-view`;
+	const stored = localStorage.getItem(key);
+	const parsed = stored ? JSON.parse(stored) : null;
+
+	if (!parsed || !collection.views.some((v) => v.shortId === parsed)) {
+		localStorage.setItem(key, JSON.stringify(DEFAULT_COLLECTION_SHORT_VIEW_ID));
+		return DEFAULT_COLLECTION_SHORT_VIEW_ID;
+	}
+
+	return +parsed;
 }

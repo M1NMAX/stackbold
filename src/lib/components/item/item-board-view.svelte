@@ -11,12 +11,13 @@
 		key: string;
 		view: View;
 		items: Item[];
-		clickOpenItem: (id: string) => void;
 		header: Snippet;
 		scrollTop: number;
+		isTaskModeEnabled: boolean;
+		clickOpenItem: (id: string) => void;
 	};
 
-	let { key, view, items, clickOpenItem, header, scrollTop }: Props = $props();
+	let { key, view, items, header, scrollTop, isTaskModeEnabled, clickOpenItem }: Props = $props();
 
 	let multiplier = $state(1);
 	let dragover = $state(false);
@@ -47,7 +48,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-	class={tm('h-full min-w-96 grow flex  flex-col rounded-md', dragover && 'bg-secondary/50')}
+	class={tm('h-full min-w-96 grow flex flex-col rounded-md', dragover && 'bg-secondary/50')}
 	{ondrop}
 	{ondragover}
 	{ondragleave}
@@ -77,7 +78,7 @@
 			)}
 		>
 			{#each items.slice(0, renderLimit) as item (item.id)}
-				<ItemCard {item} {view} {clickOpenItem} />
+				<ItemCard rows {item} {view} {isTaskModeEnabled} {clickOpenItem} />
 			{/each}
 			{#if items.length > renderLimit}
 				<Button

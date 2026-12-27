@@ -79,20 +79,20 @@
 			<RadioGroup value={$mode ?? 'system'} onchange={handleModeChange} class="w-full">
 				<Label for="light" compact hoverEffect>
 					<SunDim />
-					<span>Ligh</span>
-					<RadioGroupItem id="light" value="light" />
+					<span class="grow">Ligh</span>
+					<RadioGroupItem variant="radio" id="light" value="light" />
 				</Label>
 
 				<Label for="dark" compact hoverEffect>
 					<Moon />
-					<span> Dark </span>
-					<RadioGroupItem id="dark" value="dark" />
+					<span class="grow"> Dark </span>
+					<RadioGroupItem variant="radio" id="dark" value="dark" />
 				</Label>
 
 				<Label for="system" compact hoverEffect>
 					<SunMoon />
-					<span>System </span>
-					<RadioGroupItem id="system" value="system" />
+					<span class="grow">System </span>
+					<RadioGroupItem variant="radio" id="system" value="system" />
 				</Label>
 			</RadioGroup>
 		</div>

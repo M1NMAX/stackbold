@@ -16,9 +16,9 @@
 		getMoveCollectionModalState,
 		ModalState
 	} from '$lib/states/index.js';
-	import { getCollectionState, getCollectionView } from '$lib/components/collection/index.js';
+	import { getCollectionState } from '$lib/components/collection/index.js';
 	import { COLLECTION_ICONS, MAX_COLLECTION_NAME_LENGTH } from '$lib/constant/index.js';
-	import { tm } from '$lib/utils/index.js';
+	import { getCollectionPageUrl, tm } from '$lib/utils/index.js';
 	import type { CollectionWithViews } from '$lib/types.js';
 	import { clickOutside, escapeKeydown, enterKeydown } from '$lib/actions/index.js';
 	import { tick } from 'svelte';
@@ -116,7 +116,7 @@
 		)}
 	>
 		<a
-			href="/collections/{collection.id}?view={getCollectionView(collection)}"
+			href={getCollectionPageUrl(collection)}
 			class={tm('grow flex items-center space-x-1.5 min-w-0', active && 'text-primary')}
 		>
 			<Icon />

@@ -9,6 +9,8 @@ import type {
 	TransitionConfig
 } from 'svelte/transition';
 import type { HEALTH_STATUS } from './constant';
+import type { editorContentSchema } from './schema';
+import type z from 'zod';
 
 export type Nullable<T> = T | null;
 
@@ -87,6 +89,7 @@ export type SearchableCollection = {
 	id: string;
 	name: string;
 	icon: string;
+	itemsOnly: boolean;
 	views: { shortId: number }[];
 	items: { id: string; name: string }[];
 };
@@ -105,10 +108,6 @@ export type PropertyWithOptions = Property & {
 };
 
 export type OnChangeFn<T> = (value: T) => void;
-
-export type ClickItemEvent = MouseEvent & {
-	currentTarget: EventTarget & HTMLDivElement;
-};
 
 export type ItemsGroup = Record<string, Item[]>;
 
@@ -130,3 +129,17 @@ export type ServiceHealth = {
 	latency: number;
 	error?: string;
 };
+
+export type TiptapMark = {
+	type: string;
+	attrs?: Record<string, any>;
+};
+
+export type TiptapNode = {
+	type: string;
+	attrs?: Record<string, any>;
+	content?: TiptapNode[];
+	marks?: TiptapMark[];
+	text?: string;
+};
+export type EditorContent = z.infer<typeof editorContentSchema>;

@@ -2,10 +2,17 @@
 	import Hash from '@lucide/svelte/icons/hash';
 	import { PageContainer } from '$lib/components/page';
 	import { Empty, HSeparator, SearchInput } from '$lib/components/base/index.js';
-	import type { SearchableCollection, SearchableCollectionAsOption } from '$lib/types';
+	import type { SearchableCollection, SearchableCollectionAsOption } from '$lib/types.js';
 	import { COLLECTION_ICONS } from '$lib/constant/icons.js';
-	import { getCollectionState, getCollectionView } from '$lib/components/collection/index.js';
-	import { applyFilter, escapeRegex, preSearchData, tm, useId } from '$lib/utils/index.js';
+	import { getCollectionState } from '$lib/components/collection/index.js';
+	import {
+		applyFilter,
+		escapeRegex,
+		getCollectionPageUrl,
+		preSearchData,
+		tm,
+		useId
+	} from '$lib/utils/index.js';
 	import { tick } from 'svelte';
 	import { DEBOUNCE_INTERVAL } from '$lib/constant/index.js';
 	import { trpc } from '$lib/trpc/client.js';
@@ -87,7 +94,7 @@
 					name: collection.name,
 					icon: collection.icon,
 					type: 'collection',
-					url: `/collections/${collection.id}?view=${getCollectionView(collection)}`
+					url: getCollectionPageUrl(collection)
 				})}
 
 				{#each collection.items as item (item.id)}

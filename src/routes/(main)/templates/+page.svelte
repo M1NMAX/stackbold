@@ -89,11 +89,7 @@
 	}
 </script>
 
-<PageContainer
-	icon="templates"
-	title="Templates"
-	class={tm(templatePanel.isOpen && 'w-0 md:w-1/2')}
->
+<PageContainer title="Templates" class={tm(templatePanel.isOpen && 'w-0 md:w-1/2')}>
 	<div class="w-full flex justify-between gap-x-1 lg:gap-x-1.5">
 		<VSelector value={tab} options={TAB_OPTIONS} onchange={(v) => (tab = v)}></VSelector>
 		<div class="w-full flex justify-end gap-x-1 md:gap-x-1.5">
